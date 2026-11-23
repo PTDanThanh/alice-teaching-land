@@ -71,49 +71,53 @@ export default function ListeningLessonCatalog({
             </div>
 
             {visibleLessons.length ? (
-                <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
-                    {visibleLessons.map((lesson) => (
-                        <button
+                <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">                    {visibleLessons.map((lesson) => (
+                    <button
+                        key={lesson.id}
+                        type="button"
+                        onClick={() => onSelect(lesson.id)}
+                        className="group overflow-hidden rounded-3xl border border-slate-200 bg-white text-left shadow-sm transition hover:-translate-y-1 hover:border-violet-200 hover:shadow-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-500"
+                    >
+                        <div className="relative flex aspect-video items-center justify-center overflow-hidden bg-slate-100">
+                            {/******** YouTube thumbnail is a public image; video remains embedded only on detail. ********/}
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                                src={`https://i.ytimg.com/vi/${encodeURIComponent(lesson.videoId)}/hqdefault.jpg`}
+                                alt=""
+                                loading="lazy"
+                                className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                            />
+                            <span className="absolute bottom-3 right-3 rounded-lg bg-slate-950/80 px-2.5 py-1 text-xs font-semibold text-white">
+                                {lesson.segments.length} câu
+                            </span>
+                        </div>
+                        <li
                             key={lesson.id}
-                            type="button"
-                            onClick={() => onSelect(lesson.id)}
-                            className="group overflow-hidden rounded-3xl border border-slate-200 bg-white text-left shadow-sm transition hover:-translate-y-1 hover:border-violet-200 hover:shadow-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-500"
+                            className="flex flex-col rounded-xl border border-slate-200 bg-white p-4 shadow-sm"
                         >
-                            <div className="relative flex aspect-video items-center justify-center overflow-hidden bg-slate-100">
-                                {/******** YouTube thumbnail is a public image; video remains embedded only on detail. ********/}
-                                {/* eslint-disable-next-line @next/next/no-img-element */}
-                                <img
-                                    src={`https://i.ytimg.com/vi/${encodeURIComponent(lesson.videoId)}/hqdefault.jpg`}
-                                    alt=""
-                                    loading="lazy"
-                                    className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
-                                />
-                                <span className="absolute bottom-3 right-3 rounded-lg bg-slate-950/80 px-2.5 py-1 text-xs font-semibold text-white">
-                                    {lesson.segments.length} câu
-                                </span>
-                            </div>
-                            <div className="space-y-4 p-5">
-                                <div className="flex items-center justify-between gap-3">
-                                    <span className="rounded-full bg-violet-50 px-3 py-1 text-xs font-semibold text-violet-700">
-                                        {lesson.language === "fr" ? "Français" : "English"}
-                                    </span>
-                                    <Video className="h-4 w-4 text-slate-400" aria-hidden="true" />
-                                </div>
-                                <h3 className="line-clamp-2 min-h-12 text-lg font-bold leading-6 text-slate-900 group-hover:text-violet-700">
-                                    {lesson.title}
-                                </h3>
-                                <div className="flex items-center justify-between border-t border-slate-100 pt-4 text-sm">
-                                    <span className="inline-flex items-center gap-2 text-slate-500">
-                                        <BookOpenText className="h-4 w-4" aria-hidden="true" /> Dictation
-                                    </span>
-                                    <span className="inline-flex items-center gap-1 font-semibold text-violet-700">
-                                        Bắt đầu <ArrowRight className="h-4 w-4 transition group-hover:translate-x-1" aria-hidden="true" />
-                                    </span>
-                                </div>
-                            </div>
-                        </button>
-                    ))}
-                </div>
+                            <p className="text-xs font-semibold text-violet-700">
+                                {lesson.language === "en" ? "English" : "Français"}
+                            </p>
+
+                            <h3 className="mt-2 line-clamp-2 text-base font-bold text-slate-900">
+                                {lesson.title}
+                            </h3>
+
+                            <p className="mt-2 text-xs text-slate-500">
+                                {lesson.segments.length} câu luyện tập
+                            </p>
+
+                            <button
+                                type="button"
+                                onClick={() => onSelect(lesson.id)}
+                                className="cursor-pointer mt-3 self-start rounded-lg bg-violet-50 px-3 py-2 text-xs font-semibold text-violet-700 hover:bg-violet-100"
+                            >
+                                Bắt đầu luyện tập
+                            </button>
+                        </li>
+                    </button>
+                ))}
+                </ul>
             ) : (
                 <div className="px-6 py-16 text-center">
                     <BookOpenText className="mx-auto h-10 w-10 text-slate-400" aria-hidden="true" />

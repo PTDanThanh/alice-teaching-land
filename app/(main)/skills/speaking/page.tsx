@@ -1,5 +1,8 @@
+""
 import type { Metadata } from "next";
-import SkillPlaceholder from "@/components/skills/skill-placeholder";
+import SpeakingPractice from "@/components/skills/speaking-practice";
 
 export const metadata: Metadata = { title: "Speaking | Alice In Teachingland" };
-export default function Page() { return <SkillPlaceholder skill="speaking" />; }
+export default function Page() {
+  return <SpeakingPractice />;
+}

@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 
 import ListeningDictation from "./listening-dictation";
+import SpeakingPractice from "./speaking-practice";
 
 export type SkillKey =
   | "listening"
@@ -135,6 +136,8 @@ export function SkillTabs() {
       >
         {activeTab === "listening" ? (
           <ListeningDictation />
+        ) : activeTab === "speaking" ? (
+          <SpeakingPractice />
         ) : (
           <div className="flex min-h-80 flex-col items-center justify-center space-y-4 text-center">
             <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-slate-50">
