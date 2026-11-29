@@ -1,13 +1,9 @@
-import { execFile } from "node:child_process";
-import { mkdtemp, readFile, rm, stat } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import path from "node:path";
-import { promisify } from "node:util";
 import mongoose from "mongoose";
 import { NextResponse } from "next/server";
 
 import { getCurrentSessionUser } from "@/lib/auth/session";
 import connectToDatabase from "@/lib/mongodb";
+import { PiperAudioError, synthesizePiperAudio } from "@/lib/skills/piper-audio";
 import {
   deleteSpeakingAudio,
   isValidSpeakingAudioKey,
@@ -17,9 +13,7 @@ import SpeakingTopic from "@/src/models/SpeakingTopic";
 
 export const runtime = "nodejs";
 
-const run = promisify(execFile);
 const headers = { "Cache-Control": "no-store" };
-let busy = false;
 
 function fail(error: string, status: number) {
   return NextResponse.json({ error }, { status, headers });
@@ -144,51 +138,22 @@ export async function POST(request: Request) {
 
     if (!text || text.length > 500) return fail("Câu luyện cần từ 1 đến 500 ký tự.", 400);
 
-    const python = process.env.PIPER_PYTHON_PATH;
-    const model = language === "en" ? process.env.PIPER_MODEL_EN : process.env.PIPER_MODEL_FR;
-    if (!python || !path.isAbsolute(python) || !model || !path.isAbsolute(model)) {
-      return fail("Máy chủ chưa cấu hình Piper cho ngôn ngữ này.", 503);
+    const audio = await synthesizePiperAudio(text, language);
+
+    if (saveGeneratedAudio) {
+      const saved = await saveGeneratedAudio(audio);
+      if (!saved) return fail("Câu luyện đã thay đổi hoặc audio đã được lưu.", 409);
+      return NextResponse.json({ saved: true }, { headers });
     }
 
-    if (busy) return fail("Đang tạo audio cho câu khác. Hãy thử lại.", 429);
-    busy = true;
-    let directory: string | undefined;
-    try {
-      directory = await mkdtemp(path.join(tmpdir(), "alice-piper-"));
-      const output = path.join(directory, "sample.wav");
-      // execFile truyền từng đối số trực tiếp, không mở shell.
-      // Dấu -- giữ câu luyện ở vị trí văn bản ngay cả khi câu bắt đầu bằng dấu gạch ngang.
-      await run(python, ["-m", "piper", "-m", model, "-f", output, "--", text], {
-        timeout: 25_000,
-        killSignal: "SIGKILL",
-        maxBuffer: 128 * 1024,
-      });
-
-      const { size } = await stat(output);
-      if (size <= 44 || size > 8 * 1024 * 1024) return fail("Piper trả audio không hợp lệ.", 502);
-
-      const audio = await readFile(output);
-      if (audio.toString("ascii", 0, 4) !== "RIFF" || audio.toString("ascii", 8, 12) !== "WAVE") {
-        return fail("Piper trả audio không hợp lệ.", 502);
-      }
-
-      if (saveGeneratedAudio) {
-        const saved = await saveGeneratedAudio(audio);
-        if (!saved) return fail("Câu luyện đã thay đổi hoặc audio đã được lưu.", 409);
-        return NextResponse.json({ saved: true }, { headers });
-      }
-
-      return new Response(Uint8Array.from(audio), {
-        headers: { ...headers, "Content-Type": "audio/wav" },
-      });
-    } finally {
-      try {
-        if (directory) await rm(directory, { recursive: true, force: true });
-      } finally {
-        busy = false;
-      }
-    }
+    return new Response(Uint8Array.from(audio), {
+      headers: { ...headers, "Content-Type": "audio/wav" },
+    });
   } catch (error) {
+    if (error instanceof PiperAudioError) {
+      return fail(error.message, error.status);
+    }
+
     const code = error instanceof Error && "code" in error ? error.code : undefined;
     console.error("[Speaking Piper]", code ?? "generation failed");
     if (code === "ENOENT" || code === "EACCES") {

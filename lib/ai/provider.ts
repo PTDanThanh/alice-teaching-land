@@ -1,0 +1,836 @@
+
+import "server-only";
+
+import { readConfig } from "./config";
+
+import {
+  AIError,
+  type AITask,
+  type AIRequest,
+  type AIResult,
+  type ProviderId,
+  type TokenUsage,
+} from "./types";
+
+// =============================================================
+// 1. PROVIDER TYPES
+// =============================================================
+
+type Dependencies = {
+  fetchImpl?: typeof fetch;
+  sleep?: (ms: number) => Promise<void>;
+};
+
+type ProviderConfig = {
+  id: ProviderId;
+  key: string;
+  model: string;
+};
+
+// [MỚI] Cấu trúc response từ Groq.
+type GroqResponse = {
+  choices?: Array<{
+    message?: {
+      content?: string;
+    };
+  }>;
+
+  usage?: {
+    prompt_tokens?: number;
+    completion_tokens?: number;
+    total_tokens?: number;
+  };
+};
+
+// [MỚI] Cấu trúc từng phần nội dung Gemini.
+type GeminiPart = {
+  text?: string;
+  thought?: boolean;
+};
+
+// [MỚI] Cấu trúc response từ Gemini.
+type GeminiResponse = {
+  candidates?: Array<{
+    content?: {
+      parts?: GeminiPart[];
+    };
+  }>;
+
+  usageMetadata?: {
+    promptTokenCount?: number;
+    candidatesTokenCount?: number;
+    totalTokenCount?: number;
+  };
+};
+
+// =============================================================
+// 2. WAIT HELPER
+// =============================================================
+
+const wait = (ms: number) =>
+  new Promise<void>(resolve => setTimeout(resolve, ms));
+
+// =============================================================
+// 3. RETRY-AFTER PARSER
+// =============================================================
+
+// Chuyển Retry-After header thành milliseconds.
+export function parseRetryAfter(
+  value: string | null
+): number | null {
+
+  if (!value?.trim()) {
+    return null;
+  }
+
+  const seconds = Number(value);
+
+  if (
+    Number.isFinite(seconds) &&
+    seconds >= 0
+  ) {
+    return seconds * 1000;
+  }
+
+  const date = Date.parse(value);
+
+  return Number.isFinite(date)
+    ? Math.max(0, date - Date.now())
+    : null;
+}
+
+// =============================================================
+// 4. TOKEN USAGE NORMALIZATION
+// =============================================================
+
+// Chuẩn hóa token usage giữa các provider.
+function usage(
+  input: unknown,
+  output: unknown,
+  total: unknown
+): TokenUsage | null {
+
+  if (
+    ![input, output, total].every(
+      value =>
+        typeof value === "number" &&
+        Number.isFinite(value) &&
+        value >= 0
+    )
+  ) {
+    return null;
+  }
+
+  return {
+    promptTokens: input as number,
+
+    completionTokens: output as number,
+
+    totalTokens: total as number,
+  };
+}
+
+// =============================================================
+// 5. SAFE VALIDATION LOGGING
+// =============================================================
+
+// [MỚI] Chỉ ghi những mã lỗi validation đã biết.
+// Không ghi API key, prompt hoặc nội dung bài đọc.
+function getValidationReason(
+  error: unknown
+): string | undefined {
+
+  if (!(error instanceof Error)) {
+    return undefined;
+  }
+
+  const allowedPattern =
+    /^(?:INVALID_SUGGESTION_FIELD:(?:lemma|meaningVi|partOfSpeechVi|ipa|example)|INVALID_SUGGESTION|INVALID_CANDIDATE|INCOMPLETE_VOCABULARY_ENRICHMENT)$/;
+
+  return allowedPattern.test(error.message)
+    ? error.message
+    : undefined;
+}
+
+// =============================================================
+// 6. CREATE UNIFIED AI PROVIDER
+// =============================================================
+
+export function createAIProvider(
+  dependencies: Dependencies = {}
+) {
+
+  // Dependency Injection phục vụ automated testing.
+  const fetchImpl =
+    dependencies.fetchImpl ?? fetch;
+
+  const sleep =
+    dependencies.sleep ?? wait;
+
+  // ===========================================================
+  // 7. GENERIC HTTP REQUEST
+  // ===========================================================
+
+  // [SỬA] Sử dụng Generic Type thay cho Promise<any>.
+  async function requestJSON<T>(
+    url: string,
+    headers: Record<string, string>,
+    body: unknown,
+    timeoutMs: number
+  ): Promise<T> {
+
+    try {
+
+      const res = await fetchImpl(url, {
+        method: "POST",
+
+        headers: {
+          ...headers,
+          "Content-Type": "application/json",
+        },
+
+        body: JSON.stringify(body),
+
+        cache: "no-store",
+
+        redirect: "error",
+
+        signal: AbortSignal.timeout(timeoutMs),
+      });
+
+      // -------------------------------------------------------
+      // HTTP ERROR HANDLING
+      // -------------------------------------------------------
+
+      if (!res.ok) {
+
+        const delay = parseRetryAfter(
+          res.headers.get("retry-after")
+        );
+
+        void res.body?.cancel().catch(() => { });
+
+        throw new AIError(
+          `AI_HTTP_${res.status}`,
+
+          res.status >= 500 ||
+          res.status === 408,
+
+          delay
+        );
+      }
+
+      // -------------------------------------------------------
+      // JSON RESPONSE
+      // -------------------------------------------------------
+
+      try {
+
+        // [SỬA] Trả về kiểu dữ liệu tương ứng với provider.
+        return (await res.json()) as T;
+
+      } catch {
+
+        throw new AIError(
+          "AI_INVALID_RESPONSE"
+        );
+      }
+
+    } catch (error) {
+
+      if (error instanceof AIError) {
+        throw error;
+      }
+
+      throw new AIError(
+        "AI_NETWORK_OR_TIMEOUT",
+        true
+      );
+    }
+  }
+
+  // ===========================================================
+  // 8. GENERATE CONTENT
+  // ===========================================================
+
+  async function generate(
+    config: ProviderConfig,
+    r: AIRequest,
+    json: boolean
+  ) {
+
+    let content: unknown;
+
+    let tokens: TokenUsage | null;
+
+    const {
+      id,
+      key,
+      model,
+    } = config;
+
+    // =========================================================
+    // 8.1. GROQ PROVIDER
+    // =========================================================
+
+    if (id === "groq") {
+
+      // [SỬA] Chỉ định response type của Groq.
+      const response =
+        await requestJSON<GroqResponse>(
+
+          "https://api.groq.com/openai/v1/chat/completions",
+
+          {
+            Authorization: `Bearer ${key}`,
+          },
+
+          {
+            model,
+
+            messages: [
+              {
+                role: "system",
+                content: r.system,
+              },
+              {
+                role: "user",
+                content: JSON.stringify(r.data),
+              },
+            ],
+
+            ...(json
+              ? {
+                response_format: {
+                  type: "json_object",
+                },
+              }
+              : {}),
+
+            max_completion_tokens:
+              r.maxTokens,
+
+            // Cấu hình dành cho GPT-OSS.
+            ...(model.startsWith("openai/gpt-oss-")
+              ? {
+                reasoning_effort: "low",
+                include_reasoning: false,
+              }
+              : {}),
+          },
+
+          r.timeoutMs
+        );
+
+      content =
+        response?.choices?.[0]?.message?.content;
+
+      tokens = usage(
+
+        response?.usage?.prompt_tokens,
+
+        response?.usage?.completion_tokens,
+
+        response?.usage?.total_tokens
+      );
+
+      // =========================================================
+      // 8.2. GEMINI PROVIDER
+      // =========================================================
+
+    } else if (id === "gemini") {
+
+      const normalizedModel = model.replace(
+        /^models\//,
+        ""
+      );
+
+      // [SỬA] Chỉ định response type của Gemini.
+      const response =
+        await requestJSON<GeminiResponse>(
+
+          `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(normalizedModel)}:generateContent`,
+
+          {
+            "x-goog-api-key": key,
+          },
+
+          {
+            systemInstruction: {
+              parts: [
+                {
+                  text: r.system,
+                },
+              ],
+            },
+
+            contents: [
+              {
+                role: "user",
+
+                parts: [
+                  {
+                    text: JSON.stringify(r.data),
+                  },
+                ],
+              },
+            ],
+
+            generationConfig: {
+
+              ...(json
+                ? {
+                  responseMimeType:
+                    "application/json",
+                }
+                : {}),
+
+              maxOutputTokens:
+                r.maxTokens,
+            },
+          },
+
+          r.timeoutMs
+        );
+
+      const parts =
+        response?.candidates?.[0]?.content?.parts;
+
+      if (!Array.isArray(parts)) {
+
+        throw new AIError(
+          "AI_INVALID_RESPONSE"
+        );
+      }
+
+      // [SỬA] Loại bỏ cả hai vị trí p: any.
+      // Chỉ lấy nội dung text, bỏ qua reasoning/thought.
+      content = parts
+        .filter(
+          (part): part is GeminiPart & {
+            text: string;
+          } =>
+            !!part &&
+            !part.thought &&
+            typeof part.text === "string"
+        )
+        .map(part => part.text)
+        .join("");
+
+      tokens = usage(
+
+        response?.usageMetadata
+          ?.promptTokenCount,
+
+        response?.usageMetadata
+          ?.candidatesTokenCount,
+
+        response?.usageMetadata
+          ?.totalTokenCount
+      );
+
+      // =========================================================
+      // 8.3. DISABLED PROVIDERS
+      // =========================================================
+
+    } else {
+
+      throw new AIError(
+        "AI_PAID_PROVIDER_DISABLED"
+      );
+    }
+
+    // =========================================================
+    // 8.4. RESPONSE VALIDATION
+    // =========================================================
+
+    if (
+      typeof content !== "string" ||
+      !content.trim() ||
+      content.length > 32000
+    ) {
+
+      throw new AIError(
+        "AI_INVALID_RESPONSE"
+      );
+    }
+
+    // Trả về text nếu module không yêu cầu JSON.
+    if (!json) {
+
+      return {
+        raw: content.trim(),
+        usage: tokens,
+      };
+    }
+
+    // Phân tích JSON do AI trả về.
+    try {
+
+      return {
+        raw: JSON.parse(content) as unknown,
+
+        usage: tokens,
+      };
+
+    } catch {
+
+      throw new AIError(
+        "AI_INVALID_JSON"
+      );
+    }
+  }
+
+  // ===========================================================
+  // 9. GENERATE WITH FALLBACK
+  // ===========================================================
+
+  async function generateWithFallback<T>(
+    task: AITask,
+
+    system: string,
+
+    data: unknown,
+
+    validate: (raw: unknown) => T,
+
+    json = true,
+
+    env = process.env
+
+  ): Promise<AIResult<T>> {
+
+    const cfg = readConfig(
+      task,
+      env
+    );
+
+    // Tổng thời gian tối đa của toàn bộ pipeline.
+    const deadline =
+      Date.now() + cfg.totalTimeoutMs;
+
+    let limited = false;
+    let retryAfterMs: number | null = null;
+
+    // ---------------------------------------------------------
+    // 9.1. PROVIDER LOOP
+    // ---------------------------------------------------------
+
+    for (
+      let i = 0;
+      i < cfg.providers.length;
+      i++
+    ) {
+
+      const p = cfg.providers[i];
+
+      // Phân bổ thời gian cho các provider còn lại.
+      const providerDeadline =
+        Date.now() +
+
+        Math.max(
+          0,
+
+          Math.floor(
+            (deadline - Date.now()) /
+            (cfg.providers.length - i)
+          )
+        );
+
+      // -------------------------------------------------------
+      // 9.2. RETRY LOOP
+      // -------------------------------------------------------
+
+      for (
+        let attempt = 0;
+        attempt <= cfg.maxRetries;
+        attempt++
+      ) {
+
+        const remaining =
+
+          Math.min(
+            deadline,
+            providerDeadline
+          ) - Date.now();
+
+        if (remaining <= 0) {
+          break;
+        }
+
+        try {
+
+          const result = await generate(
+
+            p,
+
+            {
+              system,
+
+              data,
+
+              timeoutMs: Math.min(
+                cfg.timeoutMs,
+                remaining
+              ),
+
+              maxTokens:
+                cfg.maxTokens,
+            },
+
+            json
+          );
+
+          // ---------------------------------------------------
+          // 9.3. MODULE-SPECIFIC VALIDATION
+          // ---------------------------------------------------
+
+          // Validator được cung cấp bởi module gọi AI,
+          // ví dụ suggest.ts của Reading Dictionary.
+          const value = validate(
+            result.raw
+          );
+
+          // [SỬA] Bổ sung task và attempt.
+          console.info("[Alice AI]", {
+
+            task,
+
+            provider: p.id,
+
+            model: p.model,
+
+            outcome: "ok",
+
+            attempt: attempt + 1,
+          });
+
+          return {
+
+            value,
+
+            provider: p.id,
+
+            model: p.model,
+
+            usage: result.usage,
+          };
+
+        } catch (error) {
+
+          // ---------------------------------------------------
+          // 9.4. ERROR NORMALIZATION
+          // ---------------------------------------------------
+
+          // [MỚI] Giữ lại mã lỗi validation an toàn.
+          const validationReason =
+
+            error instanceof AIError
+
+              ? undefined
+
+              : getValidationReason(error);
+
+          const e =
+
+            error instanceof AIError
+
+              ? error
+
+              : new AIError(
+                "AI_SCHEMA_INVALID"
+              );
+
+          limited ||= e.code === "AI_HTTP_429";
+          if (e.code === "AI_HTTP_429" && e.retryAfterMs !== null) {
+            retryAfterMs = Math.max(retryAfterMs ?? 0, e.retryAfterMs);
+          }
+
+          // ---------------------------------------------------
+          // 9.5. SAFE ERROR LOGGING
+          // ---------------------------------------------------
+
+          console.warn("[Alice AI]", {
+
+            task,
+
+            provider: p.id,
+
+            model: p.model,
+
+            outcome: e.code,
+
+            attempt: attempt + 1,
+
+            ...(validationReason
+              ? {
+                reason: validationReason,
+              }
+              : {}),
+          });
+
+          // ---------------------------------------------------
+          // 9.6. RETRY DECISION
+          // ---------------------------------------------------
+
+          if (
+            !e.retryable ||
+            attempt === cfg.maxRetries
+          ) {
+            break;
+          }
+
+          // Exponential Backoff.
+          const delay =
+
+            e.retryAfterMs ??
+
+            Math.min(
+              2000,
+              200 * 2 ** attempt
+            );
+
+          // Không chờ vượt quá thời gian cho phép.
+          if (
+
+            delay > 2000 ||
+
+            delay >=
+            Math.min(
+              deadline,
+              providerDeadline
+            ) - Date.now()
+
+          ) {
+            break;
+          }
+
+          await sleep(delay);
+        }
+      }
+    }
+
+    // =========================================================
+    // 9.7. ALL PROVIDERS FAILED
+    // =========================================================
+
+    throw new AIError(
+
+      limited
+
+        ? "AI_RATE_LIMITED"
+
+        : Date.now() >= deadline
+
+          ? "AI_DEADLINE_EXCEEDED"
+
+          : "AI_ALL_PROVIDERS_FAILED",
+
+      false,
+
+      retryAfterMs
+    );
+  }
+
+  // ===========================================================
+  // 10. PUBLIC AI PROVIDER METHODS
+  // ===========================================================
+
+  return {
+
+    generateWithFallback,
+
+    // ---------------------------------------------------------
+    // 10.1. GENERATE JSON
+    // ---------------------------------------------------------
+
+    generateJSON<T>(
+      task: AITask,
+
+      system: string,
+
+      data: unknown,
+
+      validate: (raw: unknown) => T,
+
+      env = process.env
+    ) {
+
+      return generateWithFallback(
+
+        task,
+
+        system,
+
+        data,
+
+        validate,
+
+        true,
+
+        env
+      );
+    },
+
+    // ---------------------------------------------------------
+    // 10.2. GENERATE TEXT
+    // ---------------------------------------------------------
+
+    generateText(
+      task: AITask,
+
+      system: string,
+
+      data: unknown,
+
+      env = process.env
+    ) {
+
+      return generateWithFallback(
+
+        task,
+
+        system,
+
+        data,
+
+        raw => {
+
+          if (typeof raw !== "string") {
+
+            throw new AIError(
+              "AI_INVALID_RESPONSE"
+            );
+          }
+
+          return raw;
+        },
+
+        false,
+
+        env
+      );
+    },
+  };
+}
+
+// =============================================================
+// 11. DEFAULT PROVIDER INSTANCE
+// =============================================================
+
+const defaultProvider =
+  createAIProvider();
+
+// =============================================================
+// 12. EXPORT PUBLIC API
+// =============================================================
+
+export const {
+
+  generateJSON,
+
+  generateText,
+
+  generateWithFallback,
+
+} = defaultProvider;

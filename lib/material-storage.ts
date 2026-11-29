@@ -31,6 +31,8 @@ export const MAX_MATERIAL_FILE_SIZE = 20 * 1024 * 1024;
 // preview: File PDF được tạo để xem trước tài liệu.
 const MATERIAL_KEY_PATTERN =
     /^materials\/(?:staging|verified|original|preview)\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(?:pdf|doc|docx|ppt|pptx)$/i;
+const MATERIAL_FILE_KEY_PATTERN =
+    /^materials\/(?:original|verified)\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(?:pdf|doc|docx|ppt|pptx)$/i;
 
 
 // =====================================================
@@ -98,6 +100,10 @@ export function createPowerPointPreviewKey(): string {
 // Kiểm tra định dạng object key
 export function isValidMaterialKey(key: string): boolean {
     return MATERIAL_KEY_PATTERN.test(key);
+}
+
+export function isDownloadableMaterialKey(key: string): boolean {
+    return MATERIAL_FILE_KEY_PATTERN.test(key);
 }
 
 // Đọc biến môi trường và báo lỗi nếu thiếu
@@ -435,7 +441,8 @@ export async function readMaterialObjectForScanning(
 // Không lưu URL này vào MongoDB vì nó sẽ hết hạn.
 export async function getMaterialSignedUrl(
     key: string,
-    expiresIn = 300
+    expiresIn = 300,
+    disposition?: "attachment" | "inline",
 ): Promise<string> {
     assertMaterialKey(key);
     // Không cấp URL tải hoặc xem file đang cách ly.
@@ -456,6 +463,12 @@ export async function getMaterialSignedUrl(
         new GetObjectCommand({
             Bucket: getR2Bucket(),
             Key: key,
+            ...(disposition
+                ? {
+                    ResponseContentDisposition:
+                        `${disposition}; filename="${key.split("/").at(-1)}"`,
+                }
+                : {}),
         }),
         { expiresIn }
     );

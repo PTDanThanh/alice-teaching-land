@@ -1,0 +1,16 @@
+const {test}=require('node:test'); const assert=require('node:assert/strict');
+const {selectAnnotationTargets,validAnnotation,mergeAnnotations,matchingAnnotations}=require('../.annotation-build/annotation-utils.js');
+const tokenize=s=>{let n=0;return s.match(/[\p{L}\p{M}]+|[^\p{L}\p{M}]+/gu).map(value=>({value,wordIndex:/^\p{L}/u.test(value)?n++:null}));};
+const definition={language:'en',meaningVi:'bờ sông',partOfSpeechVi:'Danh từ',ipa:'',accent:'',audioUrl:'',sourceUrl:'',example:''};
+const annotation=(wordIndex=0,surfaceText='bank',meaningVi='bờ sông')=>({wordIndex,surfaceText,contextKey:'a'.repeat(64),definition:{...definition,meaningVi}});
+const block={chapterId:'c1',language:'en',textHash:'hash',annotations:[annotation()]};
+test('case and distinct occurrences resolved server-side',()=>{const t=selectAnnotationTargets(tokenize('May may bank near bank'),[0,1,2,4]);assert.equal(t[0].target.word,'May');assert.equal(t[1].target.word,'may');assert.notEqual(t[2].target.context,t[3].target.context);});
+test('reject missing duplicate negative fractional oversized positions',()=>{for(const p of [[],[0,0],[-1],[0.5],[9],Array.from({length:31},(_,i)=>i)])assert.throws(()=>selectAnnotationTargets(tokenize('bank'),p));});
+test('French accent preserved',()=>assert.equal(selectAnnotationTargets(tokenize('école'),[0])[0].target.word,'école'));
+test('reject stale text fingerprint',()=>assert.deepEqual(matchingAnnotations(block,'en','different',tokenize('bank')),[]));
+test('reject changed language',()=>assert.deepEqual(matchingAnnotations(block,'fr','hash',tokenize('bank')),[]));
+test('reject mismatched surface',()=>assert.deepEqual(matchingAnnotations(block,'en','hash',tokenize('Bank')),[]));
+test('valid snapshot and deduplicate index',()=>assert.equal(matchingAnnotations({...block,annotations:[annotation(),annotation()]},'en','hash',tokenize('bank')).length,1));
+test('reject invalid definition and unsafe URL',()=>{const words=new Map([[0,'bank']]);for(const d of [{meaningVi:''},{audioUrl:'javascript:alert(1)'},{sourceUrl:'https://user:pw@site.test/'},{language:'fr'}])assert.equal(validAnnotation({...annotation(),definition:{...definition,...d}},'en',words),false);});
+test('merge updates same position and preserves others',()=>{const old=[annotation(),annotation(2)];const merged=mergeAnnotations(old,[annotation(0,'bank','ngân hàng'),annotation(1)]);assert.deepEqual(merged.map(a=>a.wordIndex),[0,1,2]);assert.equal(merged[0].definition.meaningVi,'ngân hàng');assert.equal(old[0].definition.meaningVi,'bờ sông');});
+test('cap number of chapter annotations',()=>assert.throws(()=>mergeAnnotations([],Array.from({length:2001},(_,i)=>annotation(i)))));

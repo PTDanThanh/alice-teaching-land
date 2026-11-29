@@ -1,4 +1,5 @@
 
+import { Suspense } from "react";
 import { GraduationCap } from "lucide-react";
 import { SkillTabs } from "./skill-tabs";
 
@@ -34,7 +35,9 @@ export default function SkillsHub() {
       >
 
 
-        <SkillTabs />
+        <Suspense fallback={<p role="status">Đang tải kỹ năng…</p>}>
+          <SkillTabs />
+        </Suspense>
       </section>
     </div>
   );

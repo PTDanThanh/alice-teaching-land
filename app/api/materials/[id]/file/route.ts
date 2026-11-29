@@ -4,6 +4,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getPublishedMaterialById } from "@/lib/material-detail";
 import {
   getMaterialSignedUrl,
+  isDownloadableMaterialKey,
   verifyMaterialObject,
 } from "@/lib/material-storage";
 
@@ -14,15 +15,13 @@ type Context = {
   params: Promise<{ id: string }>;
 };
 
-const ORIGINAL_KEY_PATTERN =
-  /^materials\/original\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(pdf|doc|docx|ppt|pptx)$/i;
-
 export async function GET(
-  _request: NextRequest,
+  request: NextRequest,
   { params }: Context
 ) {
   try {
     const { id } = await params;
+    const asDownload = request.nextUrl.searchParams.get("download") === "1";
     console.log("[Material File] Requested ID:", id);
 
     // Chỉ cấp quyền truy cập file của tài liệu đã xuất bản
@@ -43,7 +42,7 @@ export async function GET(
     }
 
     // Không ký URL cho key không hợp lệ
-    if (!ORIGINAL_KEY_PATTERN.test(material.downloadUrl)) {
+    if (!isDownloadableMaterialKey(material.downloadUrl)) {
       return NextResponse.json(
         { error: "Khóa file không hợp lệ." },
         { status: 400 }
@@ -69,7 +68,8 @@ export async function GET(
     // Signed URL có hiệu lực trong 5 phút
     const signedUrl = await getMaterialSignedUrl(
       material.downloadUrl,
-      300
+      300,
+      asDownload ? "attachment" : undefined,
     );
     // Không log toàn bộ Signed URL vì URL chứa chữ ký truy cập R2.
     console.log("[Material File] Signed URL created:", {

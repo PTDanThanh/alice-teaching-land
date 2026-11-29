@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import ListeningDictation from "@/components/skills/listening-dictation";
 
@@ -7,5 +8,9 @@ export const metadata: Metadata = {
 };
 
 export default function ListeningPage() {
-  return <ListeningDictation />;
+  return (
+    <Suspense fallback={<p role="status">Đang tải bài luyện nghe…</p>}>
+      <ListeningDictation />
+    </Suspense>
+  );
 }

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { parseMaterial } from "../lib/materials";
+import { isDownloadableMaterialKey } from "../lib/material-storage";
 
 const baseMaterial = {
     title: "English upload test",
@@ -33,5 +34,26 @@ test("parseMaterial still rejects staging keys", () => {
                 "materials/staging/123e4567-e89b-12d3-a456-426614174000.pdf",
         }),
         null
+    );
+});
+
+test("downloads accept verified and legacy original keys but reject staging keys", () => {
+    assert.equal(
+        isDownloadableMaterialKey(
+            "materials/verified/123e4567-e89b-12d3-a456-426614174000.pdf"
+        ),
+        true
+    );
+    assert.equal(
+        isDownloadableMaterialKey(
+            "materials/original/123e4567-e89b-12d3-a456-426614174000.pdf"
+        ),
+        true
+    );
+    assert.equal(
+        isDownloadableMaterialKey(
+            "materials/staging/123e4567-e89b-12d3-a456-426614174000.pdf"
+        ),
+        false
     );
 });

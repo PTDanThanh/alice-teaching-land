@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, CheckCircle2, CircleHelp, Headphones, Pause, Play, RotateCcw, Video } from "lucide-react";
 import { formatMs, gradeDictation, type DictationSegment, type WordResult } from "@/lib/skills/dictation";
 import ListeningLessonCatalog, { type PublishedListeningLesson } from "./listening-lesson-catalog";
+import { useDetailSelection } from "./use-detail-selection";
 
 type YTPlayer = {
   destroy(): void;
@@ -174,7 +175,8 @@ function WordFeedback({ words }: { words: WordResult[] }) {
 
 export default function ListeningDictation() {
   const [lessons, setLessons] = useState<PublishedListeningLesson[]>([]);
-  const [selectedLessonId, setSelectedLessonId] = useState("");
+  const { selectedId: selectedLessonId, openDetail, closeDetail } =
+    useDetailSelection("lessonId");
   const [loadingLessons, setLoadingLessons] = useState(true);
   const [lessonLoadError, setLessonLoadError] = useState("");
   const [index, setIndex] = useState(0);
@@ -214,7 +216,7 @@ export default function ListeningDictation() {
   }, []);
 
   const selectLesson = (lessonId: string) => {
-    setSelectedLessonId(lessonId);
+    openDetail(lessonId);
     setIndex(0);
     setAnswer("");
     setSubmitted(false);
@@ -222,7 +224,7 @@ export default function ListeningDictation() {
     setMessage("");
   };
   const returnToCatalog = () => {
-    setSelectedLessonId("");
+    closeDetail();
     setIndex(0);
     setAnswer("");
     setSubmitted(false);

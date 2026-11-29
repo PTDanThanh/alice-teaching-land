@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 
 import type { ListeningLessonRecord } from "@/lib/skills/types";
+import { formatUpdatedAt } from "@/lib/admin/format-updated-at";
 
 type LessonForm = {
   title: string;
@@ -389,11 +390,12 @@ export default function SkillAdmin() {
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[700px] text-left text-sm">
+          <table className="w-full min-w-[760px] text-left text-sm">
             <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
               <tr>
                 {[
                   "Tên bài",
+                  "Cập nhật",
                   "Ngôn ngữ",
                   "Số câu",
                   "Trạng thái",
@@ -417,6 +419,10 @@ export default function SkillAdmin() {
                 >
                   <td className="px-5 py-4 font-semibold text-slate-900">
                     {lesson.title}
+                  </td>
+
+                  <td className="whitespace-nowrap px-5 py-4 text-slate-600">
+                    <time dateTime={lesson.updatedAt}>{formatUpdatedAt(lesson.updatedAt)}</time>
                   </td>
 
                   <td className="px-5 py-4 text-slate-600">
@@ -474,7 +480,7 @@ export default function SkillAdmin() {
               {!loading && lessons.length === 0 && (
                 <tr>
                   <td
-                    colSpan={5}
+                    colSpan={6}
                     className="px-5 py-12 text-center text-slate-500"
                   >
                     Chưa có bài luyện nghe nào.

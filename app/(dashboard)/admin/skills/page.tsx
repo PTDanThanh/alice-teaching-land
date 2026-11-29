@@ -13,6 +13,7 @@ import {
 
 import SkillAdmin from "@/components/admin/skills/skill-admin";
 import SpeakingAdmin from "@/components/admin/skills/speaking-admin";
+import ReadingAdmin from "@/components/admin/skills/reading-admin";
 
 const sections = [
   { value: "listening", label: "Listening", icon: Headphones },
@@ -89,7 +90,7 @@ function AdminSkillsTabs() {
       </TabsContent>
 
       <TabsContent value="reading" className="mt-0">
-        <PendingSection title="Reading" />
+        <ReadingAdmin />
       </TabsContent>
 
       <TabsContent value="writing" className="mt-0">

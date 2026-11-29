@@ -200,6 +200,18 @@ export default async function MaterialDetailPage({
 
             {/* Trình xem tài liệu chiếm chiều rộng trang, không bị card thông tin chèn vào */}
             <div className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
+                {fileUrl && (
+                    <div className="mb-5 flex justify-end">
+                        <a
+                            href={`${fileUrl}?download=1`}
+                            className={`${primaryButtonClass} max-w-xs`}
+                        >
+                            <Download aria-hidden="true" className="h-4 w-4" />
+                            Tải tài liệu
+                        </a>
+                    </div>
+                )}
+
                 {/* <Link
                     href={backUrl}
                     className="inline-flex items-center gap-2 rounded-lg text-sm font-semibold text-[#5143EF] transition hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-500 sm:text-base"

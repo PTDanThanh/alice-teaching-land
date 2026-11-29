@@ -2,6 +2,7 @@
 
 import { useLayoutEffect, useRef, useState, useEffect, type FormEvent } from "react";
 import { Archive, ArchiveRestore, ArrowDown, ArrowUp, Pencil, Plus, Trash2, X, Upload, Volume2 } from "lucide-react";
+import { formatUpdatedAt } from "@/lib/admin/format-updated-at";
 const languages = { en: "English", fr: "Français" };
 const levels = ["A1", "A2", "B1", "B2", "C1", "C2"] as const;
 const statuses = { draft: "Nháp", published: "Xuất bản" };
@@ -36,7 +37,6 @@ function getErrorMessage(data: unknown, fallback: string) {
         ? String(data.error)
         : fallback;
 }
-const dateFormat = new Intl.DateTimeFormat("vi-VN", { dateStyle: "short", timeZone: "Asia/Ho_Chi_Minh" });
 const dateKey = new Intl.DateTimeFormat("sv-SE", { dateStyle: "short", timeZone: "Asia/Ho_Chi_Minh" });
 function newSection(): Section {
     return { id: crypto.randomUUID(), title: "", lines: "" };
@@ -308,17 +308,8 @@ export default function SpeakingAdmin() {
 
     return (
         <section aria-labelledby="speaking-admin-title" className="space-y-6">
-            <header className="flex flex-wrap items-start justify-between gap-4">
-                <div>
-                    <h1 id="speaking-admin-title" className="text-2xl font-bold tracking-tight text-slate-950">Chủ đề Speaking</h1>
-                    <p className="mt-1 text-sm text-slate-600">Khi xuất bản, audio mẫu sẽ được tạo và lưu cho các câu còn thiếu.</p>
-                </div>
-                <button type="button" onClick={() => openEditor()} className={primary}>
-                    <Plus size={18} aria-hidden="true" /> Thêm chủ đề
-                </button>
-            </header>
-            <div className="grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 sm:grid-cols-2 xl:grid-cols-4 2xl:grid-cols-7">
-                <label className="space-y-1 text-sm font-medium sm:col-span-2">
+            <div className="grid gap-3 rounded-2xl  sm:grid-cols-2 xl:grid-cols-4 2xl:grid-cols-7">
+                <label className="space-y-1 text-sm font-medium ">
                     <span>Tìm kiếm</span>
                     <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Tên chủ đề…" className={field} />
                 </label>
@@ -354,6 +345,12 @@ export default function SpeakingAdmin() {
                     </select>
                 </label>
             </div>
+            <div className="flex flex-wrap items-end justify-end gap-4">
+                <button type="button" onClick={() => openEditor()} className={primary}>
+                    <Plus size={18} aria-hidden="true" /> Thêm chủ đề
+                </button>
+
+            </div>
             <p role="status" className="sr-only">{announcement}</p>
             {actionProgress && <p role="status" className="rounded-xl bg-violet-50 p-3 text-sm text-violet-800">{actionProgress}</p>}
             {actionError && <p role="alert" className="rounded-xl bg-rose-50 p-3 text-sm text-rose-800">{actionError}</p>}
@@ -362,7 +359,7 @@ export default function SpeakingAdmin() {
                     <caption className="sr-only">Danh sách chủ đề Speaking</caption>
                     <thead className="bg-slate-50 text-slate-700">
                         <tr>
-                            {["Chủ đề", "Ngày cập nhật", "Ngôn ngữ", "Trình độ", "Trạng thái", "Phần", "Lưu trữ", "Thao tác"].map((column) => (
+                            {["Chủ đề", "Cập nhật", "Ngôn ngữ", "Trình độ", "Trạng thái", "Phần", "Lưu trữ", "Thao tác"].map((column) => (
                                 <th key={column} scope="col" className="whitespace-nowrap px-4 py-3 font-semibold">{column}</th>
                             ))}
                         </tr>
@@ -378,9 +375,18 @@ export default function SpeakingAdmin() {
                                 </td>
                             </tr>
                         ) : visible.map((topic) => (
-                            <tr key={topic.id} className="hover:bg-slate-50/70">
-                                <th scope="row" className="min-w-48 max-w-xs break-words px-4 py-3 font-semibold text-slate-950">{topic.title}</th>
-                                <td className="whitespace-nowrap px-4 py-3"><time dateTime={topic.updatedAt}>{dateFormat.format(new Date(topic.updatedAt))}</time></td>
+                            <tr
+                                key={topic.id}
+                                className="hover:bg-slate-50/70"
+                                onClick={(event => {
+                                    if (busyTopicId !== null) return;
+                                    if (event.target instanceof Element && event.target.closest("button")) return;
+                                    openEditor(topic)
+                                })}>
+                                <th
+                                    scope="row"
+                                    className="min-w-48 max-w-xs break-words px-4 py-3 font-semibold text-slate-950">{topic.title}</th>
+                                <td className="whitespace-nowrap px-4 py-3"><time dateTime={topic.updatedAt}>{formatUpdatedAt(topic.updatedAt)}</time></td>
                                 <td className="px-4 py-3">{languages[topic.language]}</td>
                                 <td className="px-4 py-3">{topic.level}</td>
                                 <td className="whitespace-nowrap px-4 py-3">
@@ -390,9 +396,9 @@ export default function SpeakingAdmin() {
                                 <td className="whitespace-nowrap px-4 py-3">{topic.archived ? "Đã lưu trữ" : "—"}</td>
                                 <td className="px-4 py-3">
                                     <div className="flex gap-1">
-                                        <button type="button" disabled={busyTopicId !== null} className={iconButton} title="Chỉnh sửa" aria-label={`Chỉnh sửa ${topic.title}`} onClick={() => openEditor(topic)}>
+                                        {/* <button type="button" disabled={busyTopicId !== null} className={iconButton} title="Chỉnh sửa" aria-label={`Chỉnh sửa ${topic.title}`} onClick={() => openEditor(topic)}>
                                             <Pencil size={16} aria-hidden="true" />
-                                        </button>
+                                        </button> */}
                                         {!topic.archived && (
                                             <button type="button" disabled={busyTopicId !== null} className={iconButton} title={topic.status === "draft" ? "Xuất bản" : "Chuyển về nháp"}
                                                 aria-label={`${topic.status === "draft" ? "Xuất bản" : "Chuyển về nháp"} ${topic.title}`}
@@ -403,17 +409,17 @@ export default function SpeakingAdmin() {
                                         {!topic.archived && topic.status === "published" && topic.sections.some(
                                             (section) => section.sentences?.some((sentence) => !sentence.audioAvailable),
                                         ) && (
-                                            <button
-                                                type="button"
-                                                disabled={busyTopicId !== null}
-                                                className={`${iconButton} hover:bg-violet-50 hover:text-violet-800`}
-                                                title="Tạo audio mẫu còn thiếu"
-                                                aria-label={`Tạo audio mẫu còn thiếu cho ${topic.title}`}
-                                                onClick={() => void backfillPublishedAudio(topic)}
-                                            >
-                                                <Volume2 size={17} aria-hidden="true" />
-                                            </button>
-                                        )}
+                                                <button
+                                                    type="button"
+                                                    disabled={busyTopicId !== null}
+                                                    className={`${iconButton} hover:bg-violet-50 hover:text-violet-800`}
+                                                    title="Tạo audio mẫu còn thiếu"
+                                                    aria-label={`Tạo audio mẫu còn thiếu cho ${topic.title}`}
+                                                    onClick={() => void backfillPublishedAudio(topic)}
+                                                >
+                                                    <Volume2 size={17} aria-hidden="true" />
+                                                </button>
+                                            )}
                                         <button type="button" disabled={busyTopicId !== null} className={iconButton} title={topic.archived ? "Khôi phục" : "Lưu trữ"}
                                             aria-label={`${topic.archived ? "Khôi phục" : "Lưu trữ"} ${topic.title}`}
                                             onClick={() => void changeTopic(topic, { archived: !topic.archived }, topic.archived ? "Đã khôi phục về nháp." : "Đã lưu trữ chủ đề.")}>

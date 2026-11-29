@@ -13,6 +13,7 @@ import { createPortal } from "react-dom";
 
 import PronunciationCard from "@/components/skills/pronunciation-card";
 import type { PronunciationDetail } from "@/lib/skills/pronunciation-detail";
+import { useDetailSelection } from "./use-detail-selection";
 type Language = "en" | "fr";
 type Level = "A1" | "A2" | "B1" | "B2" | "C1" | "C2";
 
@@ -208,12 +209,12 @@ function isSpeakingTopic(value: unknown): value is SpeakingTopic {
 }
 
 export default function SpeakingPractice() {
+  const { selectedId, openDetail, closeDetail } = useDetailSelection("topicId");
   const [language, setLanguage] = useState<Language | "all">("all");
   const [topics, setTopics] = useState<SpeakingTopicSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [reloadList, setReloadList] = useState(0);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
   const [selectedTopic, setSelectedTopic] = useState<SpeakingTopic | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailError, setDetailError] = useState("");
@@ -291,16 +292,16 @@ export default function SpeakingPractice() {
   }, [selectedId, reloadDetail]);
 
   function returnToTopics() {
-    setSelectedId(null);
+    closeDetail();
     setSelectedTopic(null);
     setDetailError("");
   }
 
   function selectTopic(id: string) {
+    openDetail(id);
     setSelectedTopic(null);
     setDetailError("");
     setDetailLoading(true);
-    setSelectedId(id);
   }
 
   function retryTopicList() {

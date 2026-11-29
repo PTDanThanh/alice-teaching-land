@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { ArrowRight, BookOpenText, Headphones, Search, Video } from "lucide-react";
+import { BookOpenText, Search } from "lucide-react";
 import type { DictationSegment } from "@/lib/skills/dictation";
 
 export type PublishedListeningLesson = {
@@ -71,52 +71,46 @@ export default function ListeningLessonCatalog({
             </div>
 
             {visibleLessons.length ? (
-                <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">                    {visibleLessons.map((lesson) => (
-                    <button
-                        key={lesson.id}
-                        type="button"
-                        onClick={() => onSelect(lesson.id)}
-                        className="group overflow-hidden rounded-3xl border border-slate-200 bg-white text-left shadow-sm transition hover:-translate-y-1 hover:border-violet-200 hover:shadow-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-500"
-                    >
-                        <div className="relative flex aspect-video items-center justify-center overflow-hidden bg-slate-100">
-                            {/******** YouTube thumbnail is a public image; video remains embedded only on detail. ********/}
-                            {/* eslint-disable-next-line @next/next/no-img-element */}
-                            <img
-                                src={`https://i.ytimg.com/vi/${encodeURIComponent(lesson.videoId)}/hqdefault.jpg`}
-                                alt=""
-                                loading="lazy"
-                                className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
-                            />
-                            <span className="absolute bottom-3 right-3 rounded-lg bg-slate-950/80 px-2.5 py-1 text-xs font-semibold text-white">
-                                {lesson.segments.length} câu
-                            </span>
-                        </div>
-                        <li
-                            key={lesson.id}
-                            className="flex flex-col rounded-xl border border-slate-200 bg-white p-4 shadow-sm"
-                        >
-                            <p className="text-xs font-semibold text-violet-700">
-                                {lesson.language === "en" ? "English" : "Français"}
-                            </p>
-
-                            <h3 className="mt-2 line-clamp-2 text-base font-bold text-slate-900">
-                                {lesson.title}
-                            </h3>
-
-                            <p className="mt-2 text-xs text-slate-500">
-                                {lesson.segments.length} câu luyện tập
-                            </p>
-
+                <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
+                    {visibleLessons.map((lesson) => (
+                        <li key={lesson.id}>
                             <button
                                 type="button"
                                 onClick={() => onSelect(lesson.id)}
-                                className="cursor-pointer mt-3 self-start rounded-lg bg-violet-50 px-3 py-2 text-xs font-semibold text-violet-700 hover:bg-violet-100"
+                                className="group flex h-full w-full flex-col overflow-hidden rounded-3xl border border-slate-200 bg-white text-left shadow-sm transition hover:-translate-y-1 hover:border-violet-200 hover:shadow-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-500"
                             >
-                                Bắt đầu luyện tập
+                                <div className="relative flex aspect-video w-full items-center justify-center overflow-hidden bg-slate-100">
+                                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                                    <img
+                                        src={`https://i.ytimg.com/vi/${encodeURIComponent(lesson.videoId)}/hqdefault.jpg`}
+                                        alt=""
+                                        loading="lazy"
+                                        className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                                    />
+                                    <span className="absolute bottom-3 right-3 rounded-lg bg-slate-950/80 px-2.5 py-1 text-xs font-semibold text-white">
+                                        {lesson.segments.length} câu
+                                    </span>
+                                </div>
+                                <div className="flex flex-1 flex-col p-4">
+                                    <p className="text-xs font-semibold text-violet-700">
+                                        {lesson.language === "en" ? "English" : "Français"}
+                                    </p>
+
+                                    <h3 className="mt-2 line-clamp-2 text-base font-bold text-slate-900">
+                                        {lesson.title}
+                                    </h3>
+
+                                    <p className="mt-2 text-xs text-slate-500">
+                                        {lesson.segments.length} câu luyện tập
+                                    </p>
+
+                                    <span className="mt-3 self-start rounded-lg bg-violet-50 px-3 py-2 text-xs font-semibold text-violet-700 group-hover:bg-violet-100">
+                                        Bắt đầu luyện tập
+                                    </span>
+                                </div>
                             </button>
                         </li>
-                    </button>
-                ))}
+                    ))}
                 </ul>
             ) : (
                 <div className="px-6 py-16 text-center">

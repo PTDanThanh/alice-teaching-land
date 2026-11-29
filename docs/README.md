@@ -1,32 +1,39 @@
-# Đồng bộ tài liệu Admin ↔ Trang chủ ↔ Thư viện
+# Quản lý và phân phối tài liệu
 
-## Copy file
-Copy các thư mục `app`, `components`, `data`, `lib`, `models` vào đúng root dự án Next.js. File `components/materials/MaterialLibrary.tsx` là bản đã thay nguồn dữ liệu tĩnh bằng hook `usePublicMaterials`; thay thế file MaterialLibrary hiện tại tại vị trí import đang dùng (không nhất thiết nằm trong components/materials). Đảm bảo component Pagination tại `@/components/ui/pagination` đã có.
+## Luồng quản trị
 
-## Cấu hình bắt buộc
-1. `npm install mongoose` nếu chưa có.
-2. Thêm `MONGODB_URI=...` vào `.env.local` (không commit).
-3. **BẮT BUỘC** chỉnh `lib/materials-admin-auth.ts` để xác thực session/role Admin thực tế. File mặc định trả `false` (HTTP 403) để tránh mở API ghi công khai. Chưa có code auth của dự án nên không thể tự đoán.
-4. Các trang Admin `/admin/materials` và `/admin/pages/materials` cùng dùng `components/admin/materials-admin.tsx` và API `/api/admin/materials`.
-5. Trang chủ gọi `usePublicMaterials(true)` để lấy tài liệu `published && showOnHome`. Thư viện dùng `usePublicMaterials(false)` để lấy toàn bộ tài liệu `published`.
-6. Xóa phụ thuộc `initialDocuments` của trang Admin cũ. Không cần xóa `data/document-content.ts` nếu còn thành phần khác đang dùng.
+Hai giao diện `/admin/materials` và `/admin/pages/materials` cùng dùng
+`components/admin/materials.tsx`. Tab Tài liệu trong trang quản lý trang chủ cũng
+dùng giao diện này; không dùng `initialDocuments` hoặc dữ liệu giả làm nguồn lưu
+trữ.
 
-## Ví dụ trang chủ
-```tsx
-"use client";
-import { usePublicMaterials } from "@/components/materials/use-public-materials";
-export default function HomeDocuments() {
-  const { materials, loading, error } = usePublicMaterials(true);
-  if (loading) return <p>Đang tải...</p>;
-  if (error) return <p>{error}</p>;
-  return <div>{materials.map(item => <a key={item.id} href={`/materials/${item.id}`}>{item.title}</a>)}</div>;
-}
-```
+Khi quản trị viên tải file lên, ứng dụng tạo phiên upload qua API, tải file lên
+Cloudflare R2 trong vùng staging, xác nhận upload, rồi chờ quét bảo mật và chuyển
+file sạch sang vùng verified. Chỉ sau đó API tạo/cập nhật metadata trong MongoDB
+Atlas và gắn object key verified vào tài liệu.
 
-## Giới hạn
-- Chưa upload file nhị phân: form nhập URL HTTPS đến file đã được upload vào storage. Không dùng URL `#`.
-- API public chỉ trả tài liệu xuất bản. API Admin yêu cầu quyền Admin. Có kiểm tra dữ liệu đầu vào.
-- `getMaterialById()` cũ tra mảng tĩnh nên không tìm được tài liệu DB. Trang `/materials/[id]` phải được chuyển sang truy vấn DB/public API riêng.
-- Chưa migration từ `initialDocuments`: theo yêu cầu bỏ dữ liệu mẫu, database khởi đầu rỗng.
+Định dạng hiện được hỗ trợ: PDF, DOC/DOCX và PPT/PPTX; giới hạn 20 MB.
 
-Có sẵn `components/materials/home-documents.tsx`: đặt `<HomeDocuments />` vào khu vực tài liệu của trang chủ hiện tại. Không ghi đè cả trang chủ vì chưa có source trang chủ của dự án.
+## Cấu hình và worker
+
+Ứng dụng cần `MONGODB_URI`, `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`,
+`R2_SECRET_ACCESS_KEY` và `R2_BUCKET_NAME` trong cấu hình môi trường. Không commit
+các giá trị bí mật.
+
+Worker quét và xử lý file phải được cấu hình, khởi chạy riêng theo hướng dẫn
+triển khai của môi trường. Giao diện quản trị chỉ coi file là sẵn sàng khi API
+trạng thái trả về object key verified.
+
+## Hiển thị và tải file
+
+- `GET /api/materials` chỉ trả tài liệu có trạng thái `published` từ MongoDB.
+- MongoDB lưu metadata và object key R2; không lưu presigned URL hết hạn.
+- `/api/materials/{id}/file` chỉ cấp quyền cho tài liệu đã xuất bản và object key
+  `verified` (đồng thời hỗ trợ key `original` của dữ liệu cũ).
+- Mặc định endpoint trả file inline để xem trước. Thêm `?download=1` để trình
+  duyệt nhận file dưới dạng tải xuống.
+- Trang `/materials/{id}` cung cấp nút Tải tài liệu; nội dung được lấy từ R2 qua
+  presigned URL có thời hạn, không dùng URL giả hoặc truy cập bucket công khai.
+
+Không tự động migrate các mục mẫu cũ. Tài liệu mới được tạo và quản lý qua giao
+diện quản trị, với dữ liệu metadata trong MongoDB và file thực tế trong R2.

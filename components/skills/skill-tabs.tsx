@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   BookOpenText,
   Headphones,
@@ -12,6 +12,8 @@ import {
 
 import ListeningDictation from "./listening-dictation";
 import SpeakingPractice from "./speaking-practice";
+import ReadingPractice from "./reading-practice";
+import { skillDetailParams } from "./use-detail-selection";
 
 export type SkillKey =
   | "listening"
@@ -59,12 +61,27 @@ const skills = [
 ] as const;
 
 export function SkillTabs() {
-  const [activeTab, setActiveTab] =
-    useState<SkillKey>("listening");
+  const pathname = usePathname();
+  const router = useRouter();
+  const searchParams = useSearchParams();
 
-  const currentSkill = skills.find(
-    (skill) => skill.key === activeTab
-  )!;
+  const requestedTab = searchParams.get("tab");
+  const currentSkill =
+    skills.find((skill) => skill.key === requestedTab) ?? skills[0];
+
+  const activeTab = currentSkill.key;
+
+  function selectTab(tab: SkillKey) {
+    if (tab === activeTab) return;
+
+    const params = new URLSearchParams(searchParams.toString());
+    for (const detailParam of skillDetailParams) {
+      params.delete(detailParam);
+    }
+    params.set("tab", tab);
+
+    router.replace(`${pathname}?${params.toString()}`, { scroll: false });
+  }
 
   return (
     <div className="space-y-8">
@@ -87,7 +104,7 @@ export function SkillTabs() {
               role="tab"
               aria-selected={isActive}
               aria-controls="skill-panel"
-              onClick={() => setActiveTab(skill.key)}
+              onClick={() => selectTab(skill.key)}
               className={`
                 group relative flex flex-col
                 items-center justify-center
@@ -138,6 +155,8 @@ export function SkillTabs() {
           <ListeningDictation />
         ) : activeTab === "speaking" ? (
           <SpeakingPractice />
+        ) : activeTab === "reading" ? (
+          <ReadingPractice />
         ) : (
           <div className="flex min-h-80 flex-col items-center justify-center space-y-4 text-center">
             <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-slate-50">
