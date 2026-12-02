@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import { knowledgeColumns, type ImportPreview, type KnowledgeEntry, type KnowledgeSource } from "@/lib/knowledge/types";
+import { WritingRulesPanel } from "./WritingRulesPanel";
 
 const base = "/api/admin/knowledge";
 const previewKey = "alice:knowledge:preview";
@@ -56,7 +57,7 @@ export default function KnowledgeAdmin() {
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<ImportPreview | null>(null);
   const [excluded, setExcluded] = useState<number[]>([]);
-  const [activeTab, setActiveTab] = useState<"entries" | "sources">("entries");
+  const [activeTab, setActiveTab] = useState<"entries" | "sources" | "rules">("entries");
   const [importOpen, setImportOpen] = useState(false);
   const [sources, setSources] = useState<KnowledgeSource[]>([]);
   const [entries, setEntries] = useState<EntryList | null>(null);
@@ -167,6 +168,7 @@ export default function KnowledgeAdmin() {
         {([
           ["entries", `Học liệu đã duyệt${entries ? ` (${entries.total})` : ""}`],
           ["sources", `Nguồn tài liệu${sources.length ? ` (${sources.length})` : ""}`],
+          ["rules", "Quy tắc Writing"]
         ] as const).map(([value, label]) => (
           <button key={value} type="button" aria-pressed={activeTab === value}
             onClick={() => setActiveTab(value)}
@@ -203,6 +205,10 @@ export default function KnowledgeAdmin() {
             </div>
           )}
         </div>
+      </section>}
+
+      {activeTab === "rules" && <section className={section}>
+        <WritingRulesPanel />
       </section>}
 
       {activeTab === "entries" && <section className={section}>

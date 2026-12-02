@@ -14,6 +14,7 @@ import {
 import SkillAdmin from "@/components/admin/skills/skill-admin";
 import SpeakingAdmin from "@/components/admin/skills/speaking-admin";
 import ReadingAdmin from "@/components/admin/skills/reading-admin";
+import { WritingAdmin } from "@/components/admin/skills/writing-admin";
 
 const sections = [
   { value: "listening", label: "Listening", icon: Headphones },
@@ -94,19 +95,8 @@ function AdminSkillsTabs() {
       </TabsContent>
 
       <TabsContent value="writing" className="mt-0">
-        <PendingSection title="Writing" />
+        <WritingAdmin />
       </TabsContent>
     </Tabs>
-  );
-}
-
-function PendingSection({ title }: { title: string }) {
-  return (
-    <section className="rounded-3xl border border-slate-200 bg-white p-6">
-      <h2 className="text-xl font-bold text-slate-900">{title}</h2>
-      <p className="mt-2 text-sm text-slate-500">
-        Giao diện quản lý đang được phát triển.
-      </p>
-    </section>
   );
 }

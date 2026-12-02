@@ -10,6 +10,7 @@
     "lint": "eslint .",
     "test": "node --conditions=react-server --import tsx --test tests/reading/*.test.ts",
     "test:reading": "node --conditions=react-server --import tsx --test tests/reading/*.test.ts",
+    "test:writing": "node --experimental-test-module-mocks --conditions=react-server --import tsx --test tests/writing-rule-embedding.test.ts tests/writing-rich-text.test.ts",
     "admin:create": "node --env-file=.env --env-file=.env.local scripts/create-admin.mjs",
     "db:repair-user-indexes": "node --env-file=.env --env-file=.env.local scripts/repair-user-indexes.mjs",
     "worker:materials": "node --conditions=react-server --env-file=.env --env-file=.env.local --import tsx scripts/material-scan-worker.ts"
@@ -51,6 +52,7 @@
     "react": "19.2.8",
     "react-dom": "19.2.8",
     "sanitize-html": "^2.18.1",
+    "saxes": "^6.0.0",
     "server-only": "^0.0.1",
     "shadcn": "^4.21.4",
     "sharp": "^0.35.5",

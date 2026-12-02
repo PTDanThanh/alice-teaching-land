@@ -7,12 +7,12 @@ import {
   Headphones,
   Mic2,
   PenLine,
-  ArrowUpRight,
 } from "lucide-react";
 
 import ListeningDictation from "./listening-dictation";
 import SpeakingPractice from "./speaking-practice";
 import ReadingPractice from "./reading-practice";
+import { WritingCatalog } from "./WritingCatalog";
 import { skillDetailParams } from "./use-detail-selection";
 
 export type SkillKey =
@@ -56,7 +56,7 @@ const skills = [
     icon: PenLine,
     color: "text-amber-600",
     active: "border-amber-300 bg-amber-50",
-    available: false,
+    available: true,
   },
 ] as const;
 
@@ -157,29 +157,10 @@ export function SkillTabs() {
           <SpeakingPractice />
         ) : activeTab === "reading" ? (
           <ReadingPractice />
+        ) : activeTab === "writing" ? (
+          <WritingCatalog />
         ) : (
-          <div className="flex min-h-80 flex-col items-center justify-center space-y-4 text-center">
-            <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-slate-50">
-              <currentSkill.icon
-                className={`h-8 w-8 ${currentSkill.color}`}
-              />
-            </div>
-
-            <h2 className="text-2xl font-bold text-slate-900">
-              {currentSkill.title} Practice
-            </h2>
-
-            <p className="max-w-md text-sm leading-6 text-slate-500">
-              {currentSkill.description}
-              {" "}
-              Tính năng đang được phát triển và sẽ sớm ra mắt.
-            </p>
-
-            <span className="inline-flex items-center gap-2 rounded-full bg-slate-100 px-4 py-2 text-xs font-semibold text-slate-500">
-              Coming Soon
-              <ArrowUpRight className="h-4 w-4" />
-            </span>
-          </div>
+          null
         )}
       </section>
     </div>
