@@ -11,7 +11,6 @@ import type {
   VocabularyDefinition,
   VocabularyCompleteness,
   VocabularyField,
-  VocabularyFieldSource,
 } from "@/lib/reading/vocabulary-types";
 import {
   playPronunciation,
@@ -24,7 +23,6 @@ import {
 type Row = {
   item?: VocabularySuggestion;
   dictionaryAvailable?: boolean;
-  dictionarySourceUrl?: string;
 
   // [MỚI] Kết quả kiểm tra độ đầy đủ.
   completeness?: VocabularyCompleteness;
@@ -43,28 +41,6 @@ const FIELD_LABELS: Record<VocabularyField, string> = {
   ipa: "Phiên âm IPA",
   example: "Ví dụ",
   audio: "Audio",
-};
-
-// =============================================================
-// FIELD SOURCE LABELS
-// =============================================================
-
-const SOURCE_LABELS: Record<VocabularyFieldSource, string> = {
-  dictionary: "WiktAPI",
-  ai: "AI bổ sung",
-  manual: "Nhập thủ công",
-  "browser-tts": "Web Speech API",
-  "piper-tts": "Piper TTS",
-  "espeak-ng": "eSpeak NG",
-};
-
-const SOURCE_STYLES: Record<VocabularyFieldSource, string> = {
-  dictionary: "text-emerald-700 bg-emerald-50",
-  ai: "text-violet-700 bg-violet-50",
-  manual: "text-blue-700 bg-blue-50",
-  "browser-tts": "text-amber-700 bg-amber-50",
-  "piper-tts": "text-indigo-700 bg-indigo-50",
-  "espeak-ng": "text-cyan-700 bg-cyan-50",
 };
 
 // =============================================================
@@ -180,13 +156,9 @@ function getRowStatus(row?: Row) {
   }
 
   if (row?.dictionaryAvailable) {
-    if (
-      row.completeness?.missingFields.includes("audio")
-    ) {
-      return "WiktAPI + Browser TTS";
-    }
-
-    return "Có trong WiktAPI";
+    return row.completeness?.missingFields.includes("audio")
+      ? "Đã có nghĩa"
+      : "Đã có dữ liệu";
   }
 
   if (row?.item?.source === "approved") {
@@ -500,12 +472,10 @@ function LegacyVocabularyPanel({
           const result =
             data.item as VocabularyAnalysisResult;
 
-          // WiktAPI có đủ dữ liệu văn bản.
           if (result?.status === "dictionary_available") {
 
             update(t.id, {
               dictionaryAvailable: true,
-              dictionarySourceUrl: result.sourceUrl,
 
               // [MỚI]
               completeness: result.completeness,
@@ -623,21 +593,11 @@ function LegacyVocabularyPanel({
       }
 
       if (result.provider === "browser-tts") {
-        setPronunciationMessage(
-          `Đã phát bằng Web Speech API${result.voiceName
-            ? ` · ${result.voiceName}`
-            : ""
-          }${result.locale
-            ? ` (${result.locale})`
-            : ""
-          }.`,
-        );
+        setPronunciationMessage("Đã phát âm thành công.");
 
       } else if (result.provider === "piper-tts") {
 
-        setPronunciationMessage(
-          "Đã phát bằng Piper TTS.",
-        );
+        setPronunciationMessage("Đã phát âm thành công.");
 
       } else {
 
@@ -814,14 +774,13 @@ function LegacyVocabularyPanel({
       <button type="button" disabled={!canAttach || !attached.length} onClick={() => { if (window.confirm("Bỏ tất cả liên kết từ vựng chương này? Kho tri thức và bài đã xuất bản không đổi.")) void attachPositions([], "clear"); }} className="rounded border px-3 py-2 disabled:opacity-40">Bỏ liên kết cả chương</button>
       {attached.length > 0 && <details><summary>Xem các nghĩa đã gắn</summary><ul className="max-h-48 overflow-auto">{attached.map(a => <li key={a.wordIndex}>{a.surfaceText} · #{a.wordIndex} — {a.definition.meaningVi}</li>)}</ul></details>}
     </div>
-    <p className="text-sm text-slate-600">Phân tích tự động chương hiện tại, tối đa {ANALYSIS_LIMIT} mục/lượt, hệ thống chỉ gọi AI khi WiktAPI không tìm
-      được nghĩa hoặc giáo viên yêu cầu phân tích lại.</p>
+    <p className="text-sm text-slate-600">Phân tích tự động chương hiện tại, tối đa {ANALYSIS_LIMIT} mục/lượt; có thể yêu cầu phân tích lại nếu nghĩa chưa phù hợp với ngữ cảnh.</p>
 
     <div className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-3">
 
       {[
         ["Tổng mục", targets.length],
-        ["Có trong WiktAPI", dictionaryAvailable],
+        ["Đã có dữ liệu", dictionaryAvailable],
         ["Chờ duyệt", pending],
         ["Đã duyệt", approved],
         ["Bỏ qua", skipped],
@@ -859,7 +818,7 @@ function LegacyVocabularyPanel({
         </option>
 
         <option value="dictionary">
-          Có trong WiktAPI ({dictionaryAvailable})
+          Đã có dữ liệu ({dictionaryAvailable})
         </option>
 
         <option value="approved">
@@ -925,8 +884,8 @@ function LegacyVocabularyPanel({
             {row?.dictionaryAvailable ? (
               <p className="text-sm text-emerald-600">
                 {row.completeness?.missingFields.includes("audio")
-                  ? "Đủ dữ liệu văn bản. Phát âm bằng Browser TTS."
-                  : "Đã có dữ liệu trong WiktAPI. Không cần kiểm duyệt."}
+                  ? "Đủ dữ liệu văn bản."
+                  : "Đã có dữ liệu. Không cần kiểm duyệt."}
               </p>
             ) : (
               <div className="space-y-1">
@@ -964,37 +923,26 @@ function LegacyVocabularyPanel({
         <div className="space-y-2 rounded-lg border border-emerald-200 bg-emerald-50 p-3">
 
           <p className="text-sm font-medium text-emerald-700">
-            WiktAPI đã cung cấp đầy đủ dữ liệu văn bản.
+            Đã có đầy đủ dữ liệu văn bản.
           </p>
 
           {selectedRow.completeness?.missingFields.includes(
             "audio"
           ) ? (
             <p className="text-xs text-amber-700">
-              Không có audio gốc. Hệ thống sẽ sử dụng
-              Web Speech API làm phương thức phát âm dự phòng.
+              Chưa có âm thanh lưu sẵn. Hệ thống sẽ sử dụng
+              giọng đọc dự phòng.
             </p>
           ) : (
             <p className="text-xs text-slate-600">
-              Không cần bổ sung tri thức bằng AI.
+              Không cần bổ sung nội dung.
             </p>
           )}
 
           <p className="text-xs text-slate-600">
-            Bạn vẫn có thể yêu cầu AI phân tích lại nếu
+            Bạn vẫn có thể yêu cầu phân tích lại nếu
             nghĩa chưa phù hợp với ngữ cảnh.
           </p>
-
-          {selectedRow.dictionarySourceUrl && (
-            <a
-              href={selectedRow.dictionarySourceUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-sm text-violet-700 underline"
-            >
-              Xem trên Wiktionary
-            </a>
-          )}
 
         </div>
       )}
@@ -1142,17 +1090,7 @@ function LegacyVocabularyPanel({
       {item && (
         <div className="space-y-4">
 
-          {/* 1. Thông tin nguồn tri thức */}
-
-          <p className="text-xs text-slate-500">
-            {item.source === "approved"
-              ? "Kho tri thức Alice"
-              : item.aiProvider
-                ? `${item.aiProvider} · ${item.aiModel ?? ""}`
-                : "Nhập hoặc chỉnh sửa thủ công"}
-          </p>
-
-          {/* 2. Từ gốc */}
+          {/* Từ gốc */}
 
           <label className="block space-y-1 text-sm">
 
@@ -1188,19 +1126,7 @@ function LegacyVocabularyPanel({
             ["accent", "Giọng", 200],
             ["example", "Câu ví dụ", 1000],
             ["audioUrl", "Audio URL", 2000],
-            ["sourceUrl", "URL nguồn", 2000],
           ] as const).map(([key, label, maxLength]) => {
-
-            const field =
-              key === "audioUrl"
-                ? "audio"
-                : key === "accent" || key === "sourceUrl"
-                  ? undefined
-                  : key;
-
-            const source = field
-              ? item.definition.fieldSources?.[field]
-              : undefined;
 
             const required =
               key === "meaningVi" ||
@@ -1225,14 +1151,6 @@ function LegacyVocabularyPanel({
                       </span>
                     )}
                   </span>
-
-                  {source && (
-                    <span
-                      className={`rounded-md px-2 py-1 text-xs ${SOURCE_STYLES[source]}`}
-                    >
-                      {SOURCE_LABELS[source]}
-                    </span>
-                  )}
 
                 </div>
 
@@ -1284,7 +1202,7 @@ function LegacyVocabularyPanel({
               <>
                 <p className="text-xs text-emerald-700">
                   {item.definition.audioProvider === "piper-tts"
-                    ? "Piper TTS Audio"
+                    ? "Âm thanh phát âm"
                     : "File audio"}
                 </p>
 
@@ -1305,14 +1223,14 @@ function LegacyVocabularyPanel({
 
                       <p className="text-sm font-medium text-emerald-700">
                         {item.definition.audioProvider === "piper-tts"
-                          ? "Piper TTS Audio"
+                          ? "Âm thanh phát âm"
                           : "File audio"}
                       </p>
 
                       <p className="text-xs text-slate-600">
                         Ưu tiên phát file audio hiện có.
                         Nếu phát thất bại, hệ thống sẽ thử
-                        sử dụng Web Speech API.
+                        sử dụng giọng đọc dự phòng.
                       </p>
 
                     </div>
@@ -1329,7 +1247,7 @@ function LegacyVocabularyPanel({
                     <div className="space-y-1">
 
                       <p className="text-sm font-medium text-amber-700">
-                        Web Speech API
+                        Giọng đọc tự động
                       </p>
 
                       <p className="text-xs text-slate-600">
@@ -1418,7 +1336,7 @@ function LegacyVocabularyPanel({
 
                       <p className="text-xs text-amber-700">
                         Trình duyệt hiện tại không hỗ trợ
-                        Web Speech API.
+                        phát âm tự động.
                       </p>
 
                     )}
@@ -1463,12 +1381,12 @@ function LegacyVocabularyPanel({
 
               <>
                 <p className="text-sm font-medium text-amber-700">
-                  Web Speech API
+                  Giọng đọc tự động
                 </p>
 
                 <p className="text-xs text-slate-600">
                   Không có file audio gốc. Hệ thống sẽ sử dụng
-                  giọng đọc của trình duyệt nếu có hỗ trợ.
+                  giọng đọc tự động nếu thiết bị có hỗ trợ.
                 </p>
               </>
 
