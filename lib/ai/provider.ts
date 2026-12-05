@@ -30,6 +30,8 @@ type ProviderConfig = {
 // [MỚI] Cấu trúc response từ Groq.
 type GroqResponse = {
   choices?: Array<{
+    finish_reason?: string | null;
+
     message?: {
       content?: string;
     };
@@ -51,6 +53,8 @@ type GeminiPart = {
 // [MỚI] Cấu trúc response từ Gemini.
 type GeminiResponse = {
   candidates?: Array<{
+    finishReason?: string;
+
     content?: {
       parts?: GeminiPart[];
     };
@@ -137,11 +141,27 @@ function usage(
 // [MỚI] Chỉ ghi những mã lỗi validation đã biết.
 // Không ghi API key, prompt hoặc nội dung bài đọc.
 function getValidationReason(
-  error: unknown
+  error: unknown,
 ): string | undefined {
-
   if (!(error instanceof Error)) {
     return undefined;
+  }
+
+  const writingReasons: Record<string, string> = {
+    "Invalid Writing detection envelope":
+      "INVALID_WRITING_DETECTION_ENVELOPE",
+
+    "Invalid Writing verification envelope":
+      "INVALID_WRITING_VERIFICATION_ENVELOPE",
+  };
+
+  if (
+    Object.prototype.hasOwnProperty.call(
+      writingReasons,
+      error.message,
+    )
+  ) {
+    return writingReasons[error.message];
   }
 
   const allowedPattern =
@@ -307,13 +327,21 @@ export function createAIProvider(
               }
               : {}),
 
-            max_completion_tokens:
-              r.maxTokens,
+            max_completion_tokens: r.maxTokens,
 
-            // Cấu hình dành cho GPT-OSS.
+            // [STAB-002C] Optional temperature.
+            ...(r.inference?.temperature !== undefined
+              ? {
+                temperature: r.inference.temperature,
+              }
+              : {}),
+
+            // [STAB-002C] Configurable GPT-OSS reasoning.
             ...(model.startsWith("openai/gpt-oss-")
               ? {
-                reasoning_effort: "low",
+                reasoning_effort:
+                  r.inference?.reasoningEffort ?? "low",
+
                 include_reasoning: false,
               }
               : {}),
@@ -322,8 +350,23 @@ export function createAIProvider(
           r.timeoutMs
         );
 
-      content =
-        response?.choices?.[0]?.message?.content;
+      const choice = response?.choices?.[0];
+
+      if (choice?.finish_reason === "length") {
+        throw new AIError(
+          "AI_OUTPUT_TRUNCATED",
+          false,
+        );
+      }
+
+      if (choice?.finish_reason === "content_filter") {
+        throw new AIError(
+          "AI_CONTENT_BLOCKED",
+          false,
+        );
+      }
+
+      content = choice?.message?.content;
 
       tokens = usage(
 
@@ -392,9 +435,26 @@ export function createAIProvider(
 
           r.timeoutMs
         );
+      const candidate = response?.candidates?.[0];
 
-      const parts =
-        response?.candidates?.[0]?.content?.parts;
+      if (candidate?.finishReason === "MAX_TOKENS") {
+        throw new AIError(
+          "AI_OUTPUT_TRUNCATED",
+          false,
+        );
+      }
+
+      if (
+        candidate?.finishReason === "SAFETY" ||
+        candidate?.finishReason === "RECITATION"
+      ) {
+        throw new AIError(
+          "AI_CONTENT_BLOCKED",
+          false,
+        );
+      }
+
+      const parts = candidate?.content?.parts;
 
       if (!Array.isArray(parts)) {
 
@@ -559,7 +619,7 @@ export function createAIProvider(
         }
 
         try {
-
+          const startedAt = Date.now();
           const result = await generate(
 
             p,
@@ -576,6 +636,7 @@ export function createAIProvider(
 
               maxTokens:
                 cfg.maxTokens,
+              inference: cfg.inference[p.id]
             },
 
             json
@@ -593,18 +654,36 @@ export function createAIProvider(
 
           // [SỬA] Bổ sung task và attempt.
           console.info("[Alice AI]", {
-
             task,
-
             provider: p.id,
-
             model: p.model,
-
             outcome: "ok",
-
             attempt: attempt + 1,
-          });
 
+            durationMs: Date.now() - startedAt,
+
+
+            // [STAB-002D] Inference diagnostics.
+            temperature:
+              p.id === "groq"
+                ? cfg.inference[p.id]?.temperature ?? null
+                : null,
+
+            reasoningEffort:
+              p.id === "groq" &&
+                p.model.startsWith("openai/gpt-oss-")
+                ? cfg.inference[p.id]?.reasoningEffort ?? "low"
+                : null,
+
+            promptTokens:
+              result.usage?.promptTokens ?? null,
+
+            completionTokens:
+              result.usage?.completionTokens ?? null,
+
+            totalTokens:
+              result.usage?.totalTokens ?? null,
+          });
           return {
 
             value,

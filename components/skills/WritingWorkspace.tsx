@@ -10,7 +10,13 @@ import ActivityEditor from "@/components/admin/activities/activity-editor";
 type Prompt = Pick<WritingPromptSnapshot, "title" | "instructions" | "language" | "level" | "version" | "wordLimit"> & {
   sample?: string;
 };
-type Revision = { id: string; text: string; contentHtml?: string; feedback: WritingFeedback[]; assessmentStatus?: string };
+type Revision = {
+  id: string;
+  text: string;
+  contentHtml?: string;
+  feedback: WritingFeedback[];
+  assessmentStatus?: "processing" | "completed" | "failed";
+};
 
 const category = {
   grammar: "Ngữ pháp", spelling: "Chính tả", sentence_structure: "Cấu trúc câu", vocabulary: "Từ vựng",
@@ -25,34 +31,74 @@ function htmlToText(html: string) {
     .trim();
 }
 
-function FeedbackList({ feedback }: { feedback: WritingFeedback[] }) {
+function logWritingClient(event: string, metadata: Record<string, unknown>) {
+  if (process.env.NODE_ENV === "development") {
+    console.info(`[Writing Client] ${event}`, metadata);
+  }
+}
+
+function FeedbackList({ feedback, revisionId, assessmentStatus }: {
+  feedback: WritingFeedback[];
+  revisionId: string;
+  assessmentStatus: string;
+}) {
+  useEffect(() => {
+    logWritingClient("Feedback Render", {
+      revisionId,
+      requestId: revisionId,
+      assessmentStatus,
+      feedbackCount: feedback.length,
+    });
+  }, [assessmentStatus, feedback.length, revisionId]);
+
   return <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-5" aria-label="Phản hồi AI">
-    <h2 className="font-semibold">Phản hồi AI</h2>
-    {!feedback.length && <p className="text-slate-600">AI chưa ghi nhận lỗi hoặc điểm cần cải thiện.</p>}
+    <h2 className="font-semibold">Nhận xét bài viết</h2>
+    {!feedback.length && <p className="text-slate-600">Chưa có nhận xét AI cho lần kiểm tra này.</p>}
     <ul className="space-y-3">{feedback.map((item) => {
-      const source = "references" in item && item.references?.length ? "Tham chiếu kho Writing" : "AI đề xuất";
       const label = item.kind === "language_error" ? category[item.category]
         : item.kind === "prompt_requirement" ? "Yêu cầu đề bài" : "Gợi ý phong cách";
+      const verificationLabel = item.kind === "language_error"
+        ? item.verificationStatus === "verified" ? "Đã xác minh"
+          : item.verificationStatus === "unverified" ? "Chưa được xác minh"
+            : item.verificationStatus === "unsafe" ? "Phạm vi sửa không an toàn" : undefined
+        : undefined;
       return <li key={item.id} className="rounded-xl border border-slate-200 p-4">
         <p className="text-sm font-semibold text-violet-700">{label}</p>
+        {verificationLabel && <p className={`mt-1 text-xs font-medium ${item.kind === "language_error" && item.verificationStatus === "unsafe" ? "text-red-700" : "text-amber-700"}`}>
+          {verificationLabel}
+          {item.kind === "language_error" && item.verificationStatus === "unsafe" && " — hãy xem lại thủ công."}
+        </p>}
         {"anchor" in item && item.anchor && <p className="mt-1 font-medium">
-          {item.anchor.quote}{item.replacement !== undefined && (item.replacement ? ` → ${item.replacement}` : " → Bỏ cụm này")}
+          {item.anchor.quote}{!("verificationStatus" in item && item.verificationStatus === "unsafe") &&
+            item.replacement !== undefined && (item.replacement ? ` → ${item.replacement}` : " → Bỏ cụm này")}
         </p>}
         <p className="mt-1">{item.explanationVi}</p>
         {"suggestionVi" in item && <p className="mt-1 text-slate-700">{item.suggestionVi}</p>}
-        <p className="mt-2 text-xs text-slate-600">{source}</p>
       </li>;
     })}</ul>
   </section>;
 }
 
 export function WritingWorkspace({ id }: { id: string }) {
+  return <WritingWorkspaceSession key={id} id={id} />;
+}
+
+function WritingWorkspaceSession({ id }: { id: string }) {
   const [prompt, setPrompt] = useState<Prompt>();
   const { text, contentHtml, status: draftStatus, error: draftError, restore, edit, save, hasUnsavedDraft } = useWritingDraft(id);
   const [revision, setRevision] = useState<Revision | null>(null);
   const [requestId, setRequestId] = useState<string>();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    logWritingClient("State", {
+      revisionId: revision?.id,
+      requestId,
+      assessmentStatus: revision?.assessmentStatus,
+      feedbackCount: revision?.feedback?.length,
+      busy,
+    });
+  }, [busy, requestId, revision]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -64,9 +110,7 @@ export function WritingWorkspace({ id }: { id: string }) {
       restore(draft, latest?.text ?? "", latest?.contentHtml);
       if (!latest || (draft && draft.text !== latest.text)) return;
       setRequestId(latest.id);
-      if (latest.assessmentStatus === "failed") setError("Bài trước đã lưu. Bạn có thể kiểm tra lại.");
-      else if (latest.assessmentStatus === "processing") setError("Bài trước đang được kiểm tra.");
-      else setRevision(latest);
+      setRevision(latest);
     }).catch((error: Error) => {
       if (!controller.signal.aborted) setError(error.message);
     });
@@ -76,18 +120,31 @@ export function WritingWorkspace({ id }: { id: string }) {
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!prompt || busy || !text.trim() || text.length > 6000) return;
-    const key = requestId ?? crypto.randomUUID();
-    setRequestId(key);
+    const requestKey = requestId ?? crypto.randomUUID();
+    setRequestId(requestKey);
     setError("");
     setBusy(true);
     void save();
     try {
       const result = await writingRequest<{ revision: Revision }>(`/api/skills/writing/${id}/submissions`, {
         method: "POST",
-        data: { text, contentHtml, requestId: key, version: prompt.version },
+        data: { text, contentHtml, requestId: requestKey, version: prompt.version },
       });
+      logWritingClient("Response", {
+        revisionId: result.revision?.id,
+        requestId: requestKey,
+        assessmentStatus: result.revision?.assessmentStatus,
+        feedbackCount: result.revision?.feedback?.length,
+      });
+
       setRevision(result.revision);
     } catch (error) {
+      logWritingClient("Request Failed", {
+        revisionId: requestKey,
+        requestId: requestKey,
+        busy: true,
+        errorName: error instanceof Error ? error.name : "UnknownError",
+      });
       setError((error as Error).message);
     } finally {
       setBusy(false);
@@ -120,16 +177,30 @@ export function WritingWorkspace({ id }: { id: string }) {
               readOnly={busy}
               value={contentHtml}
               onChange={(html) => {
+                const nextText = htmlToText(html);
+                const textChanged = nextText !== text;
+                const previousFeedbackCount = revision?.feedback.length ?? 0;
+                logWritingClient("Editor Change", {
+                  revisionId: revision?.id,
+                  requestId,
+                  textChanged,
+                  busy,
+                  readOnly: busy,
+                  previousFeedbackCount,
+                  nextFeedbackCount: textChanged ? 0 : previousFeedbackCount,
+                });
                 if (busy) return;
-                edit({ text: htmlToText(html), contentHtml: html });
-                setRequestId(undefined);
-                setRevision(null);
-                setError("");
+                edit({ text: nextText, contentHtml: html });
+                if (textChanged) {
+                  setRequestId(undefined);
+                  setRevision(null);
+                  setError("");
+                }
               }}
             />
           </div>
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <button type="submit" disabled={busy || !text.trim() || text.length > 6000 || revision?.text === text}
+            <button type="submit" disabled={busy || !text.trim() || text.length > 6000 || (revision?.text === text && (!revision.assessmentStatus || revision.assessmentStatus === "completed"))}
               className="rounded-xl bg-violet-700 px-4 py-2 font-semibold text-white disabled:opacity-50">
               {busy ? "Đang kiểm tra…" : "Kiểm tra bài"}
             </button>
@@ -145,7 +216,10 @@ export function WritingWorkspace({ id }: { id: string }) {
           {error && <p role="alert" className="text-sm text-rose-700">{error}</p>}
           {!error && busy && <p role="status" className="sr-only">AI đang kiểm tra bài.</p>}
         </form>
-        {revision && <FeedbackList feedback={revision.feedback} />}
+        {revision && (!revision.assessmentStatus || revision.assessmentStatus === "completed") &&
+          <FeedbackList feedback={revision.feedback} revisionId={revision.id} assessmentStatus={revision.assessmentStatus ?? "completed"} />}
+        {revision?.assessmentStatus === "processing" && <p role="status">AI đang kiểm tra bài.</p>}
+        {revision?.assessmentStatus === "failed" && <p role="alert">Chưa kiểm tra được bài.</p>}
       </div>
       <aside className="rounded-2xl border border-violet-200 bg-violet-50 p-5">
         <h2 className="mb-3 text-lg font-semibold">Bài mẫu tham khảo</h2>

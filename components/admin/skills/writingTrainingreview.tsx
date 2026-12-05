@@ -49,7 +49,7 @@ export function WritingTrainingReview({ topicId, training, approved }: { topicId
       {notes.map((note) => {
         const status = messages[note.index];
         const approvedRule = approved.find(({ id }) => id === importedRuleId(training.language, topicId, note.index));
-        const selectable = note.kind !== "strength" && !status?.approved && !approvedRule;
+        const selectable = note.kind !== "strength" && note.category !== "expression" && Boolean(note.corrected) && !status?.approved && !approvedRule;
         return <div key={note.index} className="space-y-2 rounded-lg border border-slate-200 p-3">
           <div className="flex gap-2 text-sm font-medium">
             {selectable && <input type="checkbox" checked={selected.includes(note.index)}

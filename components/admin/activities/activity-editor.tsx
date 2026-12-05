@@ -45,7 +45,7 @@ export default function ActivityEditor({ value, onChange, ariaLabel, readOnly = 
   });
 
   useEffect(() => {
-    editor?.setEditable(!readOnly);
+    editor?.setEditable(!readOnly, false);
   }, [editor, readOnly]);
 
   // Khi chọn một bài khác trong modal, cập nhật nội dung editor mà không tạo vòng lặp.

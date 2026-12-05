@@ -4,6 +4,7 @@ export const WRITING_FEEDBACK_KINDS = ["language_error", "prompt_requirement", "
 export const WRITING_FEEDBACK_STATUSES = ["open", "fixed", "still_present", "not_an_error"] as const;
 export const WRITING_ERROR_CATEGORIES = ["spelling", "grammar", "sentence_structure", "vocabulary"] as const;
 export const WRITING_FEEDBACK_SEVERITIES = ["minor", "major"] as const;
+export const WRITING_VERIFICATION_STATUSES = ["verified", "unverified", "unsafe"] as const;
 export const WRITING_COACH_ROLES = ["learner", "assistant"] as const;
 export const WRITING_INSTRUCTIONS_CRITERION = "assignment";
 export const WRITING_WORD_LIMIT_CRITERION = "word_limit";
@@ -13,6 +14,7 @@ export type WritingLanguage = (typeof WRITING_LANGUAGES)[number];
 export type WritingLevel = (typeof WRITING_LEVELS)[number];
 export type WritingFeedbackStatus = (typeof WRITING_FEEDBACK_STATUSES)[number];
 export type WritingFeedbackSeverity = (typeof WRITING_FEEDBACK_SEVERITIES)[number];
+export type WritingVerificationStatus = (typeof WRITING_VERIFICATION_STATUSES)[number];
 
 export type WritingCriterion = {
   id: string;
@@ -54,6 +56,8 @@ export type WritingFeedback = WritingFeedbackBase &
         kind: "language_error";
         category: (typeof WRITING_ERROR_CATEGORIES)[number];
         severity: WritingFeedbackSeverity;
+        verificationStatus?: WritingVerificationStatus;
+        errorCode?: string;
         anchor?: WritingTextAnchor;
         replacement?: string;
         references?: WritingReference[];

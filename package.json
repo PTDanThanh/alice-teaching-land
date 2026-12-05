@@ -10,10 +10,11 @@
     "lint": "eslint .",
     "test": "node --conditions=react-server --import tsx --test tests/reading/*.test.ts",
     "test:reading": "node --conditions=react-server --import tsx --test tests/reading/*.test.ts",
-    "test:writing": "node --experimental-test-module-mocks --conditions=react-server --import tsx --test tests/writing-rule-embedding.test.ts tests/writing-rich-text.test.ts",
+    "test:writing": "node --experimental-test-module-mocks --conditions=react-server --import tsx --test tests/writing-rule-embedding.test.ts tests/writing-rule-search.test.ts tests/writing-rich-text.test.ts tests/writing-feedback-assessment.test.ts tests/writing-feedback-route.test.ts tests/writing-feedback-serialization.test.ts tests/writing-provider-routing.test.ts",
     "admin:create": "node --env-file=.env --env-file=.env.local scripts/create-admin.mjs",
     "db:repair-user-indexes": "node --env-file=.env --env-file=.env.local scripts/repair-user-indexes.mjs",
-    "worker:materials": "node --conditions=react-server --env-file=.env --env-file=.env.local --import tsx scripts/material-scan-worker.ts"
+    "worker:materials": "node --conditions=react-server --env-file=.env --env-file=.env.local --import tsx scripts/material-scan-worker.ts",
+    "worker:writing": "node --conditions=react-server --env-file-if-exists=.env --env-file-if-exists=.env.local --import tsx scripts/writing-worker.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1157.0",

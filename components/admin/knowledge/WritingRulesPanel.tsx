@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
-import type { ImportedTopic } from "@/lib/writing/import-types";
 import { ruleCategories, ruleLanguages, ruleLevels, type WritingRuleView } from "@/lib/writing/rule-types";
 
 const endpoint = "/api/admin/knowledge/writing-rules";
@@ -140,194 +139,42 @@ function RulesDialog({ title, onClose, busy = false, children }: {
   );
 }
 
-type ImportCandidate = {
-  key: string;
-  topic: ImportedTopic;
-  category: WritingRuleView["category"];
-  incorrect: string;
-  corrected: string;
-  explanation: string;
-};
-
-function importCandidates(topics: ImportedTopic[]): ImportCandidate[] {
-  const rows = new Map<string, ImportCandidate>();
-  for (const topic of topics) {
-    for (const note of topic.notes) {
-      const { category, corrected } = note;
-      if (note.kind === "strength" || category === "expression" || !corrected) continue;
-      const key = JSON.stringify([topic.language, topic.level, category, note.original, corrected]);
-      if (!rows.has(key)) rows.set(key, { key, topic, category, incorrect: note.original, corrected, explanation: note.explanation });
-    }
-  }
-  return [...rows.values()];
-}
-
-async function importedId(key: string) {
-  const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(key));
-  return "docx-" + Array.from(new Uint8Array(hash), (byte) => byte.toString(16).padStart(2, "0")).join("");
-}
-
 function WritingRulesImport({ onClose, onApproved }: { onClose: () => void; onApproved: () => void }) {
-  const [file, setFile] = useState<File>();
-  const [language, setLanguage] = useState<WritingRuleView["language"]>("en");
-  const [topics, setTopics] = useState<ImportedTopic[] | null>(null);
-  const [candidates, setCandidates] = useState<ImportCandidate[]>([]);
-  const [selected, setSelected] = useState<Set<string>>(new Set());
-  const [approved, setApproved] = useState<Set<string>>(new Set());
-  const [failures, setFailures] = useState<Record<string, string>>({});
-  const [busy, setBusy] = useState<"preview" | "approve" | null>(null);
-  const [error, setError] = useState("");
-
-  function clearPreview() {
-    setTopics(null);
-    setCandidates([]);
-    setSelected(new Set());
-    setApproved(new Set());
-    setFailures({});
-    setError("");
+ const [file,setFile] = useState<File>();
+ const [language,setLanguage] = useState("en");
+ const [jobId,setJobId] = useState("");
+ const [status,setStatus] = useState<{status:string; processed:number; total:number; outcomes:string[]}>();
+ const [busy,setBusy] = useState(false);
+ const [error,setError] = useState("");
+ useEffect(() => {
+  if (!jobId) return;
+  let stopped = false;
+  let timer: ReturnType<typeof setTimeout>;
+  async function poll() {
+   try {
+    const r = await fetch(`/api/admin/skills/writing/import?jobId=${jobId}`, {cache:"no-store"});
+    if (!r.ok) throw new Error("Không tải được trạng thái.");
+    const data = await r.json(); if (stopped) return;
+    setStatus(data); setError("");
+    if (data.status === "completed" || data.status === "failed") { return; }
+   } catch { if (!stopped) setError("Chưa tải được trạng thái. Đang thử lại."); }
+   if (!stopped) timer = setTimeout(poll, 3000);
   }
-
-  async function preview(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!file || busy) return;
-    clearPreview();
-    if (!/\.docx$/i.test(file.name) || file.size > 4 * 1024 * 1024) {
-      setError("Chọn tệp DOCX tối đa 4 MB.");
-      return;
-    }
-    setBusy("preview");
-    try {
-      const response = await fetch(`/api/admin/skills/writing/import?language=${language}&mode=preview`, {
-        method: "POST",
-        headers: { "Content-Type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document" },
-        body: file,
-      });
-      const payload = await response.json();
-      if (!response.ok || !Array.isArray(payload.topics)) {
-        throw new Error(payload.error ?? "Chưa đọc được tệp Word.");
-      }
-      setTopics(payload.topics);
-      setCandidates(importCandidates(payload.topics));
-    } catch (error) {
-      setError(error instanceof Error ? error.message : "Chưa đọc được tệp Word.");
-    } finally {
-      setBusy(null);
-    }
-  }
-
-  async function approve() {
-    if (busy || selected.size === 0) return;
-    setBusy("approve");
-    let saved = 0;
-    try {
-      for (const row of candidates.filter(({ key }) => selected.has(key))) {
-        setFailures((current) => ({ ...current, [row.key]: "" }));
-        try {
-          const response = await fetch(endpoint, {
-            method: "PUT", headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              id: await importedId(row.key),
-              language: row.topic.language, level: row.topic.level, category: row.category,
-              title: `${row.incorrect} → ${row.corrected}`.slice(0, 180),
-              ruleVi: row.explanation.trim(), incorrect: row.incorrect, corrected: row.corrected, version: 0,
-            }),
-          });
-          const payload = await response.json();
-          if (!response.ok) throw new Error(payload.error ?? "Chưa duyệt được quy tắc.");
-          saved++;
-          setApproved((current) => new Set(current).add(row.key));
-          setSelected((current) => {
-            const next = new Set(current);
-            next.delete(row.key);
-            return next;
-          });
-        } catch (error) {
-          setFailures((current) => ({
-            ...current, [row.key]: error instanceof Error ? error.message : "Chưa duyệt được quy tắc.",
-          }));
-        }
-      }
-      if (saved) onApproved();
-    } finally {
-      setBusy(null);
-    }
-  }
-
-  return (
-    <RulesDialog title="Nhập tệp Word" onClose={onClose} busy={busy !== null}>
-      <form className="space-y-3" onSubmit={preview}>
-        <fieldset disabled={busy !== null} className="flex flex-wrap items-end gap-3">
-          <label className="min-w-0 flex-1 text-sm">Tệp DOCX (tối đa 4 MB)
-            <input type="file" accept=".docx" required className={input} onChange={(event) => {
-              setFile(event.target.files?.[0]);
-              clearPreview();
-            }} />
-          </label>
-          <label className="text-sm">Ngôn ngữ
-            <select className={input} value={language} onChange={(event) => {
-              setLanguage(event.target.value === "fr" ? "fr" : "en");
-              clearPreview();
-            }}>
-              <option value="en">Tiếng Anh</option><option value="fr">Tiếng Pháp</option>
-            </select>
-          </label>
-          <button type="submit" className={button} disabled={!file}>{busy === "preview" ? "Đang đọc…" : "Xem trước"}</button>
-        </fieldset>
-      </form>
-      {error && <p className="mt-3 text-sm text-rose-700" role="alert">{error}</p>}
-      {topics && <div className="mt-5 space-y-3">
-        <p className="text-sm text-slate-600" role="status">
-          {candidates.length} quy tắc có thể duyệt · {approved.size} đã duyệt
-        </p>
-        {topics.map((topic) => <details className="rounded-lg border border-slate-200 p-3 text-sm" key={`${topic.level}:${topic.title}`}>
-          <summary className="cursor-pointer font-medium">{topic.title} · {topic.level}</summary>
-          <p className="mt-2 whitespace-pre-wrap">{topic.original}</p>
-          {topic.annotated && <p className="mt-2 whitespace-pre-wrap">{topic.annotated}</p>}
-          {topic.notes.filter(({ kind }) => kind === "strength").map((note) => (
-            <p key={note.index} className="mt-2 text-slate-600">{note.original} · {note.explanation}</p>
-          ))}
-        </details>)}
-        {candidates.length > 0 && <fieldset disabled={busy !== null} className="space-y-2">
-          <button type="button" className={button} disabled={approved.size === candidates.length}
-            onClick={() => setSelected(new Set(candidates.filter(({ key }) => !approved.has(key)).map(({ key }) => key)))}>
-            Chọn tất cả mục chưa duyệt
-          </button>
-          {candidates.map((item) => <div className="space-y-2 rounded-lg border border-slate-200 p-3" key={item.key}>
-            <label className="flex items-start gap-2 text-sm font-medium">
-              <input type="checkbox" className="mt-1" disabled={approved.has(item.key)} checked={selected.has(item.key)}
-                onChange={(event) => {
-                  const checked = event.target.checked;
-                  setSelected((current) => {
-                    const next = new Set(current);
-                    if (checked) next.add(item.key);
-                    else next.delete(item.key);
-                    return next;
-                  });
-                }} />
-              <span>{item.incorrect} → {item.corrected} <span className="font-normal text-slate-600">· {labels[item.category]} · {item.topic.level}</span></span>
-            </label>
-            {approved.has(item.key) ? (
-              <p className="text-sm text-emerald-700">Đã duyệt</p>
-            ) : (
-              <label className="block text-sm">Giải thích
-                <textarea className={input} rows={2} maxLength={2000} value={item.explanation}
-                  onChange={(event) => {
-                    const explanation = event.target.value;
-                    setCandidates((current) => current.map((row) => row.key === item.key ? { ...row, explanation } : row));
-                  }} />
-              </label>
-            )}
-            {failures[item.key] && <p role="alert" className="text-sm text-rose-700">{failures[item.key]}</p>}
-          </div>)}
-          <button type="button" className={primary}
-            disabled={!selected.size || candidates.some((row) => selected.has(row.key) && !row.explanation.trim())}
-            onClick={() => void approve()}>
-            {busy === "approve" ? "Đang duyệt…" : `Duyệt quy tắc đã chọn (${selected.size})`}
-          </button>
-        </fieldset>}
-      </div>}
-    </RulesDialog>
-  );
+  void poll(); return () => { stopped = true; clearTimeout(timer); };
+ }, [jobId]);
+ async function upload(event: FormEvent<HTMLFormElement>) {
+  event.preventDefault(); if (!file || busy) return; setBusy(true); setError("");
+  try {
+   const r = await fetch(`/api/admin/skills/writing/import?language=${language}&mode=auto`, {method:"POST",headers:{"Content-Type":"application/vnd.openxmlformats-officedocument.wordprocessingml.document"},body:file});
+   const data = await r.json(); if (!r.ok) throw new Error(data.error ?? "Import failed"); setJobId(data.jobId);
+  } catch(e) { setError(e instanceof Error ? e.message : "Import failed"); } finally { setBusy(false); }
+ }
+ return <RulesDialog title="Nhập học liệu tự động" onClose={() => { onApproved(); onClose(); }} busy={busy}>
+  {!jobId && <form onSubmit={upload} className="space-y-3"><input type="file" accept=".docx" required onChange={e=>setFile(e.target.files?.[0])}/><select value={language} onChange={e=>setLanguage(e.target.value)}><option value="en">Tiếng Anh</option><option value="fr">Tiếng Pháp</option></select><button className={primary} disabled={!file||busy}>Nhập học liệu</button></form>}
+  {jobId && <p role="status">Mã xử lý: {jobId} — {status?.status ?? "queued"} · {status?.processed ?? 0}/{status?.total ?? "?"}</p>}
+  {status && <p>Đã lưu: {status.outcomes.filter(x=>x==="saved").length} · Cách ly: {status.outcomes.filter(x=>x==="quarantined").length} · Chờ embedding: {status.outcomes.filter(x=>x==="embedding_pending").length}</p>}
+  {error && <p role="alert">{error}</p>}
+ </RulesDialog>;
 }
 
 const updateDateFormatter = new Intl.DateTimeFormat("vi-VN", {

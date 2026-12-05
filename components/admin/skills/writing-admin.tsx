@@ -7,7 +7,6 @@ import { writingRequest } from "@/lib/writing/client-api";
 import type { AdminWritingTopic, ImportedTopic } from "@/lib/writing/import-types";
 import type { WritingRuleView } from "@/lib/writing/rule-types";
 import { WRITING_LEVELS, type WritingFeedback, type WritingLanguage, type WritingLevel } from "@/lib/writing/types";
-import { WritingTrainingReview } from "./writingTrainingreview";
 
 const endpoint = "/api/admin/skills/writing";
 const input = "block w-full rounded-xl border border-slate-300 p-3";
@@ -56,7 +55,7 @@ function WritingUpload({ onSave }: { onSave: () => void }) {
       if (save) {
         const { saved } = await writingRequest<{ saved: { created: boolean }[] }>(url, request);
         const created = saved.filter(({ created }) => created).length;
-        setNotice(`Đã lưu ${created} đề nháp. ${saved.length - created ? `${saved.length - created} đề đã có.` : ""}`);
+        setNotice(`Đã lưu ${created} đề nháp và gửi học liệu vào hàng đợi tự động. ${saved.length - created ? `${saved.length - created} đề đã có.` : ""}`);
         setPreview(undefined);
         onSave();
       } else {
@@ -72,7 +71,7 @@ function WritingUpload({ onSave }: { onSave: () => void }) {
   return (
     <section id="writing-upload" className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5">
       <h2 className="text-lg font-semibold">Nhập đề và học liệu</h2>
-      <form onSubmit={(event) => { event.preventDefault(); void upload(false); }}>
+      <form onSubmit={(event) => { event.preventDefault(); void upload(true); }}>
         <fieldset disabled={processing} className="flex flex-wrap items-end gap-3">
           <label className="text-sm">Tệp Word
             <input type="file" accept=".docx" required className={input} onChange={(event) => {
@@ -86,7 +85,7 @@ function WritingUpload({ onSave }: { onSave: () => void }) {
               <option value="en">Tiếng Anh</option><option value="fr">Tiếng Pháp</option>
             </select>
           </label>
-          <button className={button} disabled={!file} type="submit">Xem trước</button>
+          <button className={button} disabled={!file} type="submit">Nhập học liệu</button>
         </fieldset>
       </form>
       {processing && <p role="status">Đang xử lý tệp…</p>}
@@ -281,7 +280,6 @@ function TopicDetails({ id, onSave }: { id: string; onSave: () => void }) {
           </div>
         </fieldset>
       </form>
-      {topic.training && detail && <WritingTrainingReview topicId={id} training={topic.training} approved={detail.approved} />}
     </>}
     <div className="space-y-3">
       <h3 className="font-semibold">Bài học viên đã nộp</h3>

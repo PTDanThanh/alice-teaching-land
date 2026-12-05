@@ -1,14 +1,14 @@
 import "server-only";
 
-export async function createWritingEmbedding(input: string) {
+export async function createWritingEmbedding(input: string, options?: { timeoutMs?: number }) {
   const url = process.env.WRITING_EMBEDDING_URL;
   const model = process.env.WRITING_EMBEDDING_MODEL;
   const profile = process.env.WRITING_EMBEDDING_PROFILE;
-  const apiKey = process.env.WRITING_EMBEDDING_API_KEY;
+  const apiKey = process.env.WRITING_EMBEDDING_API_KEY || process.env.GEMINI_API_KEY;
   const dimensions = Number(process.env.WRITING_EMBEDDING_DIMENSIONS);
 
-  if (!url || !model || !profile || !apiKey ||
-      !Number.isSafeInteger(dimensions) || dimensions < 1) {
+  if (!url || !model || !profile ||
+    !Number.isSafeInteger(dimensions) || dimensions < 1) {
     throw new Error("Thiếu cấu hình embedding Writing.");
   }
 
@@ -16,11 +16,11 @@ export async function createWritingEmbedding(input: string) {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
-      Authorization: `Bearer ${apiKey}`,
+      ...(apiKey ? { Authorization: `Bearer ${apiKey}` } : {}),
     },
     body: JSON.stringify({ model, input }),
     cache: "no-store",
-    signal: AbortSignal.timeout(12_000),
+    signal: AbortSignal.timeout(Math.max(1, Math.min(12_000, options?.timeoutMs ?? 12_000))),
   });
 
   if (!response.ok) {
@@ -33,7 +33,7 @@ export async function createWritingEmbedding(input: string) {
   if (
     !Array.isArray(vector) ||
     vector.length !== dimensions ||
-    !vector.every((value) => typeof value === "number" && Number.isFinite(value))
+    !vector.every((value) => typeof value === "number" && Number.isFinite(value)) || vector.every(value => value === 0)
   ) {
     throw new Error(`Embedding Writing phải có đúng ${dimensions} chiều.`);
   }

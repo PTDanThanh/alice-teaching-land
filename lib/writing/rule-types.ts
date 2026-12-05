@@ -7,6 +7,8 @@ export type WritingRuleInput = {
   language: typeof ruleLanguages[number];
   level: typeof ruleLevels[number];
   category: typeof ruleCategories[number];
+  errorCode?: string;
+  conceptKey?: string;
   title: string;
   ruleVi: string;
   incorrect: string;
