@@ -1593,6 +1593,8 @@ test("KF-03 adaptive planning covers middle and tail focus ranges", () => {
   const plan = planWritingAdaptiveQueries(document, [], chunks, 4);
   assert.ok(plan.plannedQueries.some(({ source }) => source === "middle"));
   assert.ok(plan.plannedQueries.some(({ source }) => source === "tail"));
+  assert.ok(plan.plannedQueries.some(({ focusChunkIds }) => focusChunkIds?.includes("c2")));
+  assert.ok(plan.plannedQueries.some(({ focusChunkIds }) => focusChunkIds?.includes("c3")));
 });
 
 test("KF-03 shared budget reserves concurrency and deadline", () => {
@@ -1751,4 +1753,330 @@ test("KF04-P2 lexical focus uses original chunk offsets", async () => {
   const document = "Yesterday. She go.";
   const context = await retrieveWritingKnowledgeContext({ language: "en", level: "A1", document, chunks: [{ chunkId: "tail", sentenceId: "s2", start: 11, end: document.length }] });
   assert.ok(context.diagnostics.coveredFocusIds?.includes("chunk:tail"));
+});
+
+test("KF04-P3 keyword search expands English inflections without changing stored metadata", async () => {
+  const rule = documentRule("writing:en:want-infinitive", {
+    title: "Want + infinitive",
+    ruleVi: "After want, use a to-infinitive.",
+    examples: [{ incorrect: "wants playing", corrected: "wants to play" }],
+  });
+  const database = mockDatabase({ documentResults: [rule], keywordResults: [rule] });
+  const context = await retrieveWritingKnowledgeContext({
+    language: "en",
+    level: "A1",
+    document: "He wants playing football.",
+  });
+  const match = database.keywordPipelines[0].find((stage) => "$match" in stage)?.$match as AggregateStage;
+  const queriedTokens = (match.keywordTokens as { $in: string[] }).$in;
+  assert.ok(queriedTokens.includes("want"));
+  assert.ok(queriedTokens.includes("play"));
+  assert.equal(context.rules[0]?.entryId, "writing:en:want-infinitive");
+  assert.equal(context.rules[0]?.sources?.includes("keyword"), true);
+});
+
+test("KF04-P3 samples keyword tokens across a long document including middle and tail", async () => {
+  const words = Array.from({ length: 120 }, (_, index) => `filler${index}`);
+  words[0] = "headmarker";
+  words[54] = "middlemarker";
+  words[119] = "tailmarker";
+  const database = mockDatabase();
+  await retrieveWritingKnowledgeContext({
+    language: "en",
+    level: "B1",
+    document: words.join(" "),
+  });
+  const match = database.keywordPipelines[0].find((stage) => "$match" in stage)?.$match as AggregateStage;
+  const queriedTokens = (match.keywordTokens as { $in: string[] }).$in;
+  assert.ok(queriedTokens.includes("headmarker"));
+  assert.ok(queriedTokens.includes("middlemarker"));
+  assert.ok(queriedTokens.includes("tailmarker"));
+});
+
+test("KF04-P3 deduplicates equivalent vector queries while retaining original focus IDs", () => {
+  const document = Array.from({ length: 120 }, () => "marker").join(" ");
+  const wordStart = (index: number) => index * "marker ".length;
+  const plan = planWritingAdaptiveQueries(document, [], [
+    { chunkId: "c1", sentenceId: "s1", start: wordStart(0), end: wordStart(0) + 6 },
+    { chunkId: "c2", sentenceId: "s2", start: wordStart(60), end: wordStart(60) + 6 },
+    { chunkId: "c3", sentenceId: "s3", start: wordStart(119), end: wordStart(119) + 6 },
+  ]);
+  assert.equal(plan.plannedQueries.length, 2);
+  assert.deepEqual(plan.plannedQueries[1]?.focusChunkIds, ["c2", "c3"]);
+});
+
+test("KF04-P3 common tokens alone do not qualify broad candidates", async () => {
+  mockDatabase({
+    documentResults: [
+      documentRule("writing:en:common-only", {
+        title: "The and have to",
+        ruleVi: "The and have to be.",
+        examples: [{ incorrect: "the and", corrected: "have to" }],
+      }),
+    ],
+  });
+  const context = await retrieveWritingKnowledgeContext({
+    language: "en",
+    level: "A1",
+    document: "The and have to be in.",
+  });
+  assert.equal(context.status, "empty");
+  assert.equal(context.rules.length, 0);
+});
+
+test("KF04-P3 preposition concept evidence requires a plausible verb frame", async () => {
+  const rule = documentRule("writing:en:preposition-gerund", {
+    title: "Prepositions and gerunds",
+    ruleVi: "After a preposition, use a gerund.",
+    conceptKey: "preposition-gerund",
+    examples: [{
+      incorrect: "look forward to meet",
+      corrected: "look forward to meeting",
+    }],
+  });
+  const sentence = "I am interested in learn English.";
+  mockDatabase({ documentResults: [rule] });
+
+  const relevant = await retrieveWritingKnowledgeContext({
+    language: "en",
+    level: "B1",
+    document: sentence,
+    sentences: [{ sentenceId: "s1", start: 0, end: sentence.length, text: sentence }],
+    chunks: [{ chunkId: "c1", sentenceId: "s1", start: 0, end: sentence.length }],
+  });
+  assert.equal(relevant.rules[0]?.entryId, "writing:en:preposition-gerund");
+  assert.deepEqual(relevant.diagnostics.coveredFocusIds, ["chunk:c1"]);
+
+  const noisySentence = "We talked about life in a small town and ate fresh fruit.";
+  mockDatabase({ documentResults: [rule] });
+  const noisy = await retrieveWritingKnowledgeContext({
+    language: "en",
+    level: "B1",
+    document: noisySentence,
+    sentences: [{
+      sentenceId: "s1",
+      start: 0,
+      end: noisySentence.length,
+      text: noisySentence,
+    }],
+    chunks: [{
+      chunkId: "c1",
+      sentenceId: "s1",
+      start: 0,
+      end: noisySentence.length,
+    }],
+  });
+  assert.equal(noisy.rules.length, 0);
+  assert.deepEqual(noisy.diagnostics.coveredFocusIds, []);
+});
+
+test("KF04-P3 weak document-level vector similarity does not create focus coverage", async () => {
+  process.env.WRITING_PRE_VECTOR_ENABLED = "true";
+  process.env.WRITING_EMBEDDING_URL = "https://embedding.example.test";
+  process.env.WRITING_EMBEDDING_MODEL = "gemini-embedding-001";
+  process.env.WRITING_EMBEDDING_PROFILE = "writing-v1";
+  process.env.WRITING_EMBEDDING_API_KEY = "test-key";
+  process.env.WRITING_EMBEDDING_DIMENSIONS = "3072";
+  mockDatabase({
+    documentResults: [
+      documentRule("writing:en:unrelated-metadata", {
+        title: "A different topic",
+        ruleVi: "A separate rule with unrelated terms.",
+      }),
+    ],
+    vectorResults: [
+      documentRule("writing:en:weak-semantic", {
+        title: "Unrelated remote rule",
+        ruleVi: "A separate construction with unrelated terminology.",
+        score: 0.99,
+      }) as unknown as MockRuleResult,
+    ],
+  });
+  mock.method(globalThis, "fetch", async () =>
+    Response.json({
+      data: [{ embedding: Array.from({ length: 3072 }, () => 0.5) }],
+    }),
+  );
+  const document = "A quiet river crosses the valley.";
+  const context = await retrieveWritingKnowledgeContext({
+    language: "en",
+    level: "A1",
+    document,
+    chunks: [
+      { chunkId: "c1", sentenceId: "s1", start: 0, end: 15 },
+      { chunkId: "c2", sentenceId: "s1", start: 16, end: document.length },
+    ],
+  });
+  assert.equal(context.rules.length, 0);
+  assert.deepEqual(context.diagnostics.coveredFocusIds, []);
+  assert.ok((context.diagnostics.filteredCandidateCount ?? 0) >= 1);
+});
+
+test("KF04-P3 retains a focused semantic candidate without exact lexical matches", async () => {
+  process.env.WRITING_PRE_VECTOR_ENABLED = "true";
+  process.env.WRITING_EMBEDDING_URL = "https://embedding.example.test";
+  process.env.WRITING_EMBEDDING_MODEL = "gemini-embedding-001";
+  process.env.WRITING_EMBEDDING_PROFILE = "writing-v1";
+  process.env.WRITING_EMBEDDING_API_KEY = "test-key";
+  process.env.WRITING_EMBEDDING_DIMENSIONS = "3072";
+  mockDatabase({
+    documentResults: [
+      documentRule("writing:en:unrelated-metadata", {
+        title: "A different topic",
+        ruleVi: "A separate rule with unrelated terms.",
+      }),
+    ],
+    vectorResults: [
+      documentRule("writing:en:semantic-only", {
+        title: "A distinct construction",
+        ruleVi: "A grammar principle with no matching surface words.",
+        examples: [{ incorrect: "far concept", corrected: "near concept" }],
+        score: 0.82,
+      }) as unknown as MockRuleResult,
+    ],
+  });
+  mock.method(globalThis, "fetch", async () =>
+    Response.json({
+      data: [{ embedding: Array.from({ length: 3072 }, () => 0.5) }],
+    }),
+  );
+  const document = "A teal nebula rises.";
+  const context = await retrieveWritingKnowledgeContext({
+    language: "en",
+    level: "A1",
+    document,
+    chunks: [{ chunkId: "c1", sentenceId: "s1", start: 0, end: document.length }],
+  });
+  assert.equal(context.rules[0]?.entryId, "writing:en:semantic-only");
+  assert.deepEqual(context.rules[0]?.queryIds, ["wq1"]);
+  assert.deepEqual(context.rules[0]?.focusIds, ["chunk:c1"]);
+  assert.deepEqual(context.diagnostics.coveredFocusIds, ["chunk:c1"]);
+});
+
+test("KF04-P3 maps multiple lexical rules to their own original focus offsets", async () => {
+  const document = "I has a book. She can sings very well.";
+  const boundary = document.indexOf("She");
+  const haveRule = documentRule("writing:en:have-focus", {
+    title: "Have and has agreement",
+    ruleVi: "Use have or has to agree with the subject.",
+    examples: [{ incorrect: "I has a book", corrected: "I have a book" }],
+  });
+  const modalRule = documentRule("writing:en:modal-focus", {
+    title: "Modal base form",
+    ruleVi: "After a modal, use the base verb form.",
+    examples: [{ incorrect: "can sings", corrected: "can sing" }],
+  });
+  mockDatabase({ documentResults: [haveRule, modalRule] });
+  const context = await retrieveWritingKnowledgeContext({
+    language: "en",
+    level: "A1",
+    document,
+    chunks: [
+      { chunkId: "c1", sentenceId: "s1", start: 0, end: boundary - 1 },
+      { chunkId: "c2", sentenceId: "s2", start: boundary, end: document.length },
+    ],
+  });
+  assert.deepEqual(new Set(context.diagnostics.coveredFocusIds), new Set(["chunk:c1", "chunk:c2"]));
+  assert.deepEqual(
+    new Set(context.rules.flatMap((rule) => rule.focusIds ?? [])),
+    new Set(["chunk:c1", "chunk:c2"]),
+  );
+  assert.equal(context.rules.length, 2);
+});
+
+test("KF04-P3 does not merge different conditions that share an errorCode", async () => {
+  const gerundRule = documentRule("writing:en:avoid-gerund", {
+    errorCode: "GRAM_VERB_FORM",
+    conceptKey: "verb-form",
+    title: "Gerund after avoid",
+    ruleVi: "After avoid, use a verb ending in ing.",
+    examples: [{ incorrect: "avoid to eat", corrected: "avoid eating" }],
+  });
+  const infinitiveRule = documentRule("writing:en:want-infinitive", {
+    errorCode: "GRAM_VERB_FORM",
+    conceptKey: "verb-form",
+    title: "Infinitive after want",
+    ruleVi: "After want, use a to-infinitive.",
+    examples: [{ incorrect: "want eating", corrected: "want to eat" }],
+  });
+  mockDatabase({ documentResults: [gerundRule, infinitiveRule] });
+  const context = await retrieveWritingKnowledgeContext({
+    language: "en",
+    level: "A1",
+    document: "I avoid to eat and want eating.",
+  });
+  assert.deepEqual(
+    new Set(context.rules.map(({ entryId }) => entryId)),
+    new Set(["writing:en:avoid-gerund", "writing:en:want-infinitive"]),
+  );
+});
+
+test("KF04-P3 handles French inflections without changing language isolation", async () => {
+  const frenchRule = documentRule("writing:fr:pomme-adjective", {
+    language: "fr",
+    title: "Pomme rouge",
+    ruleVi: "La pomme rouge.",
+    examples: [{ incorrect: "pommes rouges", corrected: "pomme rouge" }],
+  });
+  mockDatabase({ documentResults: [frenchRule] });
+  const context = await retrieveWritingKnowledgeContext({
+    language: "fr",
+    level: "A1",
+    document: "Les pommes rouges.",
+  });
+  assert.equal(context.rules[0]?.entryId, "writing:fr:pomme-adjective");
+});
+
+test("KF04-P3 keeps empty Knowledge Bases from making embedding requests", async () => {
+  process.env.WRITING_PRE_VECTOR_ENABLED = "true";
+  process.env.WRITING_EMBEDDING_URL = "https://embedding.example.test";
+  process.env.WRITING_EMBEDDING_MODEL = "gemini-embedding-001";
+  process.env.WRITING_EMBEDDING_PROFILE = "writing-v1";
+  process.env.WRITING_EMBEDDING_API_KEY = "test-key";
+  process.env.WRITING_EMBEDDING_DIMENSIONS = "3072";
+  mockDatabase({ documentResults: [], keywordResults: [] });
+  let embeddingCalls = 0;
+  mock.method(globalThis, "fetch", async () => {
+    embeddingCalls++;
+    throw new Error("No embedding expected for an empty language KB");
+  });
+  const context = await retrieveWritingKnowledgeContext({
+    language: "fr",
+    level: "A1",
+    document: "Hier, elle est allée au marché.",
+  });
+  assert.equal(context.diagnostics.embeddingRequestCount, 0);
+  assert.equal(embeddingCalls, 0);
+  assert.equal(context.diagnostics.vectorSkipReason, "NO_APPROVED_LANGUAGE_RULES");
+});
+
+test("KF04-P3 keeps retrieval resource budgets bounded", async () => {
+  process.env.WRITING_PRE_VECTOR_ENABLED = "true";
+  process.env.WRITING_EMBEDDING_URL = "https://embedding.example.test";
+  process.env.WRITING_EMBEDDING_MODEL = "gemini-embedding-001";
+  process.env.WRITING_EMBEDDING_PROFILE = "writing-v1";
+  process.env.WRITING_EMBEDDING_API_KEY = "test-key";
+  process.env.WRITING_EMBEDDING_DIMENSIONS = "3072";
+  mockDatabase({ documentResults: [documentRule("writing:en:bounded-budget")] });
+  mock.method(globalThis, "fetch", async () =>
+    Response.json({
+      data: [{ embedding: Array.from({ length: 3072 }, () => 0.5) }],
+    }),
+  );
+  const document = Array.from({ length: 120 }, (_, index) => `word${index}`).join(" ");
+  const context = await retrieveWritingKnowledgeContext({
+    language: "en",
+    level: "A1",
+    document,
+    budget: {
+      maxMongoQueries: 2,
+      maxEmbeddingRequests: 2,
+      maxVectorQueries: 2,
+      totalRetrievalDeadlineMs: 1_000,
+    },
+  });
+  assert.ok(context.diagnostics.totalMongoQueryCount <= 2);
+  assert.ok(context.diagnostics.embeddingRequestCount <= 2);
+  assert.ok(context.diagnostics.vectorQueryCount <= 2);
+  assert.ok(context.diagnostics.durationMs <= 1_000);
 });

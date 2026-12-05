@@ -61,8 +61,13 @@ export type WritingRuleReference = {
   version: number;
   source: "metadata" | "vector";
   sources?: Array<"metadata" | "keyword" | "vector">;
+  /** Vector similarity, kept separate from lexical relevance. */
   score?: number;
-  focusQueryIds?: string[];
+  lexicalScore?: number;
+  queryIds?: string[];
+  focusIds?: string[];
+  queryScores?: Record<string, number>;
+  queryRanks?: Record<string, number>;
   channelRanks?: Partial<Record<"metadata" | "keyword" | "vector", number>>;
   language?: WritingRuleInput["language"];
   level?: WritingRuleInput["level"];
@@ -1034,6 +1039,186 @@ export function buildWritingKeywordPhrases(value: string): string[] {
   return normalizeWritingKeywords(value).phrases;
 }
 
+const COMMON_WRITING_TERMS = new Set([
+  "a", "an", "and", "are", "as", "at", "be", "been", "being", "by",
+  "for", "from", "has", "have", "in", "is", "it", "of", "on", "that",
+  "the", "this", "to", "was", "were", "with", "you", "your",
+  "au", "aux", "avec", "ce", "ces", "dans", "de", "des", "du", "elle",
+  "en", "est", "et", "he", "her", "hers", "him", "his", "i", "il",
+  "ils", "je", "la", "le", "les", "leur", "leurs", "me", "my", "nous",
+  "on", "she", "sur", "te", "they", "tu", "un", "une", "vous", "we",
+  "grammar", "rule", "rules", "verb", "form", "writing",
+]);
+
+const ENGLISH_PREPOSITIONS = new Set([
+  "about", "above", "across", "after", "against", "along", "among",
+  "around", "at", "before", "behind", "below", "beneath", "beside",
+  "between", "beyond", "by", "despite", "during", "except", "for",
+  "from", "in", "inside", "into", "near", "of", "off", "on", "onto",
+  "out", "outside", "over", "past", "since", "through", "throughout",
+  "under", "underneath", "until", "upon", "via", "with", "within",
+  "without",
+]);
+
+const FRENCH_PREPOSITIONS = new Set([
+  "à", "après", "avant", "avec", "chez", "contre", "dans", "de",
+  "depuis", "derrière", "dès", "devant", "durant", "en", "entre",
+  "envers", "hors", "jusque", "malgré", "parmi", "pendant", "pour",
+  "sans", "sauf", "selon", "sous", "sur", "vers",
+]);
+
+const PREPOSITION_FRAME_FUNCTION_WORDS = new Set([
+  "a", "an", "and", "are", "as", "at", "be", "been", "being", "but",
+  "by", "for", "from", "he", "her", "hers", "him", "his", "i", "if",
+  "it", "its", "my", "our", "she", "the", "their", "them", "they",
+  "this", "those", "to", "we", "you", "your", "un", "une", "le", "la",
+  "les", "des", "du", "de", "et", "il", "elle", "ils", "elles", "je",
+  "tu", "nous", "vous", "leur", "leurs", "ce", "cette", "ces",
+]);
+
+function rawWritingTokens(value: string): string[] {
+  const normalized = canonicalApostrophe(value);
+  return (normalized.match(/[\p{L}\p{N}]+(?:'[\p{L}\p{N}]+)*(?:-[\p{L}\p{N}]+)*|[\p{L}\p{N}]+/gu) ?? [])
+    .flatMap((token) => [token, ...token.split(/['-]/gu)])
+    .filter((token) => token.length > 1);
+}
+
+function writingMorphologyForms(
+  token: string,
+  language: WritingRuleInput["language"],
+): string[] {
+  const forms = new Set([token]);
+  const add = (value: string) => {
+    if (value.length >= 2) forms.add(value);
+  };
+
+  if (language === "en") {
+    if (token.length > 4 && token.endsWith("ies")) {
+      add(`${token.slice(0, -3)}y`);
+    }
+    if (token.length > 5 && token.endsWith("ing")) {
+      const base = token.slice(0, -3);
+      add(base);
+      if (/(.)\1$/u.test(base)) add(base.slice(0, -1));
+      if (!base.endsWith("e")) add(`${base}e`);
+    }
+    if (token.length > 4 && token.endsWith("ed")) {
+      const base = token.slice(0, -2);
+      add(base);
+      add(`${base}e`);
+      if (/(.)\1$/u.test(base)) add(base.slice(0, -1));
+    }
+    if (token.length > 4 && token.endsWith("es")) {
+      add(token.slice(0, -2));
+    }
+    if (
+      token.length > 3
+      && token.endsWith("s")
+      && !/(?:ss|us|is)$/u.test(token)
+    ) {
+      add(token.slice(0, -1));
+    }
+  } else {
+    if (token.length > 4 && /[sx]$/u.test(token)) {
+      add(token.slice(0, -1));
+    }
+    if (token.length > 5 && token.endsWith("ées")) {
+      const base = token.slice(0, -3);
+      add(`${base}é`);
+      add(`${base}er`);
+    }
+    if (token.length > 5 && token.endsWith("ent")) {
+      const base = token.slice(0, -3);
+      add(base);
+      add(`${base}e`);
+      add(`${base}er`);
+    }
+    if (token.length > 5 && token.endsWith("issent")) {
+      add(`${token.slice(0, -6)}ir`);
+    }
+    if (token.length > 4 && token.endsWith("e")) {
+      add(token.slice(0, -1));
+    }
+  }
+
+  return [...forms];
+}
+
+function sampleEvenly<T>(values: T[], limit: number): T[] {
+  if (values.length <= limit) return values;
+  if (limit <= 1) return [values[Math.floor((values.length - 1) / 2)]];
+  const sampled: T[] = [];
+  for (let index = 0; index < limit; index++) {
+    const position = Math.round(index * (values.length - 1) / (limit - 1));
+    const value = values[position];
+    if (value !== undefined && !sampled.includes(value)) sampled.push(value);
+  }
+  return sampled;
+}
+
+function writingPhrases(value: string, maximum = 120): string[] {
+  const tokens = rawWritingTokens(value);
+  const phrases: string[] = [];
+  for (const size of [2, 3]) {
+    for (let index = 0; index + size <= tokens.length; index++) {
+      const phrase = tokens.slice(index, index + size).join(" ");
+      if (phrase.length <= 80) phrases.push(phrase);
+    }
+  }
+  return sampleEvenly([...new Set(phrases)], maximum);
+}
+
+function hasPrepositionVerbFrame(
+  value: string,
+  language: WritingRuleInput["language"],
+): boolean {
+  const tokenMatches = [...value.matchAll(/[\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)*(?:-[\p{L}\p{N}]+)*/gu)];
+  const tokens = tokenMatches.map((match) => canonicalApostrophe(match[0]).toLowerCase());
+  const prepositions = language === "fr" ? FRENCH_PREPOSITIONS : ENGLISH_PREPOSITIONS;
+  for (let index = 0; index + 2 < tokens.length; index++) {
+    if (!prepositions.has(tokens[index])) continue;
+    const possibleVerb = tokens[index + 1];
+    const possibleObject = tokens[index + 2];
+    const properNounObject = /^\p{Lu}/u.test(tokenMatches[index + 2]?.[0] ?? "");
+    const frenchInfinitiveFrame = language === "fr"
+      && /(?:er|ir|re)$/u.test(possibleVerb);
+    if (
+      !PREPOSITION_FRAME_FUNCTION_WORDS.has(possibleVerb)
+      && !PREPOSITION_FRAME_FUNCTION_WORDS.has(possibleObject)
+      && !prepositions.has(possibleObject)
+      && (properNounObject || frenchInfinitiveFrame)
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function hasPrepositionRuleConcept(value: string): boolean {
+  return /(?:giới\s+từ|prepositions?|prépositions?)/iu.test(value);
+}
+
+function retrievalKeywordTerms(
+  document: string,
+  language: WritingRuleInput["language"],
+): { tokens: string[]; phrases: string[] } {
+  const tokens = [...new Set(rawWritingTokens(document))]
+    .filter((token) => token.length >= 3 && !COMMON_WRITING_TERMS.has(token));
+  const selectedTokens = sampleEvenly(tokens, 32);
+  const expandedTokens = new Set<string>();
+  for (const token of selectedTokens) {
+    for (const form of writingMorphologyForms(token, language)) {
+      expandedTokens.add(form);
+      if (expandedTokens.size >= 60) break;
+    }
+    if (expandedTokens.size >= 60) break;
+  }
+
+  const phrases = writingPhrases(document, 60)
+    .filter((phrase) => rawWritingTokens(phrase).some((token) => !COMMON_WRITING_TERMS.has(token)));
+  return { tokens: [...expandedTokens], phrases };
+}
+
 function normalizePreDetectionBudget(
   budget?: Partial<WritingRetrievalBudget>,
 ): WritingRetrievalBudget {
@@ -1184,44 +1369,119 @@ function isValidKnowledgeRule(
     && (rule.conceptKey === undefined || typeof rule.conceptKey === "string");
 }
 
-function relevanceTerms(document: string): Set<string> {
-  const normalized = normalizeWritingKeywords(document);
-  return new Set([...normalized.tokens, ...normalized.phrases].slice(0, 60));
+function relevanceTerms(
+  document: string,
+  language: WritingRuleInput["language"],
+): Set<string> {
+  const terms = new Set(rawWritingTokens(document));
+  for (const phrase of writingPhrases(document)) terms.add(phrase);
+  if (hasPrepositionVerbFrame(document, language)) terms.add("concept:preposition");
+  return terms;
+}
+
+function relevanceEvidence(
+  rule: Omit<WritingRuleReference, "source">,
+  terms: Set<string>,
+  language: WritingRuleInput["language"],
+): {
+  score: number;
+  distinctiveTokenCount: number;
+  coreDistinctiveTokenCount: number;
+  phraseMatchCount: number;
+  conceptMatchCount: number;
+  exactSingleTokenExampleMatch: boolean;
+} {
+  const coreText = [
+    rule.title,
+    rule.ruleVi.replace(/"[^"]*"|'[^']*'/gu, " "),
+    rule.errorCode ?? "",
+    rule.conceptKey ?? "",
+  ].join("\n");
+  const exampleText = rule.examples.flatMap(({ incorrect, corrected }) => [incorrect, corrected]).join("\n");
+  const metadataText = `${coreText}\n${exampleText}`;
+  const coreTokens = new Set(rawWritingTokens(coreText)
+    .flatMap((token) => writingMorphologyForms(token, language)));
+  const metadataTokens = new Set(rawWritingTokens(metadataText)
+    .flatMap((token) => writingMorphologyForms(token, language)));
+  const metadataPhrases = new Set(writingPhrases(metadataText)
+    .map((phrase) => phrase.split(" ")
+      .map((token) => writingMorphologyForms(token, language)[1] ?? token)
+      .join(" ")));
+  const queryTokens = new Set([...terms].filter((term) => !term.includes(" ")));
+  let score = 0;
+  let distinctiveTokenCount = 0;
+  let coreDistinctiveTokenCount = 0;
+  let phraseMatchCount = 0;
+  let conceptMatchCount = 0;
+  let exactSingleTokenExampleMatch = false;
+  for (const term of terms) {
+    if (term === "concept:preposition") {
+      if (hasPrepositionRuleConcept(metadataText)) {
+        score += 4;
+        distinctiveTokenCount++;
+        coreDistinctiveTokenCount++;
+        conceptMatchCount++;
+      }
+      continue;
+    }
+    if (term.includes(" ")) {
+      const canonicalPhrase = term.split(" ")
+        .map((token) => writingMorphologyForms(token, language)[1] ?? token)
+        .join(" ");
+      if (
+        metadataPhrases.has(canonicalPhrase)
+        && rawWritingTokens(term).some((token) => !COMMON_WRITING_TERMS.has(token))
+      ) {
+        score += 6;
+        phraseMatchCount++;
+      }
+      continue;
+    }
+    const forms = writingMorphologyForms(term, language);
+    if (forms.some((form) => metadataTokens.has(form))) {
+      if (COMMON_WRITING_TERMS.has(term)) {
+        score += 0.25;
+      } else {
+        score += 2;
+        distinctiveTokenCount++;
+        if (forms.some((form) => coreTokens.has(form))) coreDistinctiveTokenCount++;
+      }
+    }
+  }
+  for (const example of rule.examples) {
+    const exampleTokens = rawWritingTokens(example.incorrect);
+    if (
+      exampleTokens.length === 1
+      && queryTokens.has(exampleTokens[0])
+    ) {
+      exactSingleTokenExampleMatch = true;
+    }
+  }
+  return {
+    score,
+    distinctiveTokenCount,
+    coreDistinctiveTokenCount,
+    phraseMatchCount,
+    conceptMatchCount,
+    exactSingleTokenExampleMatch,
+  };
+}
+
+function hasStrongLexicalEvidence(
+  evidence: ReturnType<typeof relevanceEvidence>,
+): boolean {
+  return evidence.coreDistinctiveTokenCount > 0
+    || evidence.phraseMatchCount > 0
+    || evidence.conceptMatchCount > 0
+    || evidence.exactSingleTokenExampleMatch;
 }
 
 function relevanceScore(
   rule: Omit<WritingRuleReference, "source">,
   terms: Set<string>,
+  language: WritingRuleInput["language"],
 ): number {
-  const metadataText = [
-    rule.title,
-    rule.ruleVi,
-    rule.errorCode ?? "",
-    rule.conceptKey ?? "",
-    ...rule.examples.flatMap(({ incorrect, corrected }) => [incorrect, corrected]),
-  ].join("\n");
-  const metadata = normalizeWritingKeywords(metadataText);
-  const commonNoise = new Set([
-    "a", "an", "and", "are", "as", "at", "be", "been", "by",
-    "for", "from", "has", "have", "in", "is", "it", "of", "on",
-    "that", "the", "this", "to", "was", "were", "with",
-    "au", "aux", "avec", "ce", "ces", "dans", "de", "des", "du",
-    "en", "est", "la", "le", "les", "pour", "sur", "un", "une",
-  ]);
-
-  let score = 0;
-  for (const term of terms) {
-    if (metadata.tokens.includes(term)) {
-      score += commonNoise.has(term) ? 0.25 : 2;
-    }
-  }
-  const documentPhrases = [...terms].filter((term) => term.includes(" "));
-  for (const phrase of documentPhrases) {
-    if (metadata.phrases.includes(phrase)) {
-      score += 6;
-    }
-  }
-  return score;
+  return relevanceEvidence(rule, terms, language).score;
 }
 
 function cefrDistance(left: WritingRuleInput["level"], right: WritingRuleInput["level"]): number {
@@ -1276,7 +1536,7 @@ export type VectorRetrievalResult = {
 export async function retrievePreDetectionVectorCandidates(
   query: PreDetectionRetrievalQuery,
   budgetState: WritingRetrievalBudgetState,
-  plannedText: string,
+  planned: WritingAdaptiveQueryPlan["plannedQueries"][number],
 ): Promise<VectorRetrievalResult> {
   if (!writingVectorCandidatesEnabled()) {
     return {
@@ -1333,7 +1593,7 @@ export async function retrievePreDetectionVectorCandidates(
 
   try {
     embeddingRequestCount = 1;
-    const embedding = await beforeWritingDeadline(budgetState, () => createWritingEmbedding(plannedText.slice(0, 2_000), { timeoutMs: Math.min(embeddingReservation.remainingMs, budgetState.budget.embeddingMaxTimeMs) }));
+    const embedding = await beforeWritingDeadline(budgetState, () => createWritingEmbedding(planned.text.slice(0, 2_000), { timeoutMs: Math.min(embeddingReservation.remainingMs, budgetState.budget.embeddingMaxTimeMs) }));
     releaseWritingRetrievalOperation(budgetState);
 
     if (
@@ -1448,12 +1708,15 @@ export async function retrievePreDetectionVectorCandidates(
           || a.entryId.localeCompare(b.entryId),
         )
         .slice(0, budgetState.budget.maxVectorCandidates)
-        .map((candidate): WritingRuleReference => ({
+        .map((candidate, index): WritingRuleReference => ({
           entryId: candidate.entryId,
           version: candidate.version,
           source: "vector",
           sources: ["vector"],
           score: candidate.score,
+          queryIds: [planned.queryId],
+          queryScores: { [planned.queryId]: candidate.score },
+          queryRanks: { [planned.queryId]: index + 1 },
           language: candidate.language,
           level: candidate.level,
           category: candidate.category,
@@ -1511,6 +1774,7 @@ export type WritingAdaptiveQueryPlan = {
     queryId: string;
     text: string;
     source: "document" | "middle" | "tail";
+    focusChunkIds?: string[];
   }>;
 };
 
@@ -1532,33 +1796,58 @@ export function planWritingAdaptiveQueries(
   );
 
   const queries: WritingAdaptiveQueryPlan["plannedQueries"] = [];
-  const addQuery = (text: string, source: "document" | "middle" | "tail") => {
+  const addQuery = (
+    text: string,
+    source: "document" | "middle" | "tail",
+    focusChunkIds: string[] = [],
+  ) => {
     const trimmed = text.trim().slice(0, 2_000);
     if (!trimmed) return;
-    if (queries.some((query) => query.text === trimmed)) return;
+    const existing = queries.find((query) => query.text === trimmed);
+    if (existing) {
+      existing.focusChunkIds = [...new Set([...(existing.focusChunkIds ?? []), ...focusChunkIds])].sort();
+      return;
+    }
     queries.push({
       queryId: `wq${queries.length + 1}`,
       text: trimmed,
       source,
+      ...(focusChunkIds.length ? { focusChunkIds: [...new Set(focusChunkIds)].sort() } : {}),
     });
   };
 
   if (embeddingRequestCap > 0) {
-    addQuery(document, "document");
+    const wholeDocumentChunks = chunks.length === 1
+      && document.slice(0, chunks[0].start).trim() === ""
+      && document.slice(chunks[0].end).trim() === ""
+      ? [chunks[0].chunkId]
+      : [];
+    addQuery(document, "document", wholeDocumentChunks);
   }
 
-  if (embeddingRequestCap > 1 && chunks.length) {
-    const middleIndex = Math.floor(chunks.length / 2);
-    const middle = chunks[middleIndex];
+  const validChunks = chunks.filter((chunk) =>
+    Number.isSafeInteger(chunk.start)
+    && Number.isSafeInteger(chunk.end)
+    && chunk.start >= 0
+    && chunk.end > chunk.start
+    && chunk.end <= document.length,
+  );
+  if (embeddingRequestCap > 1 && validChunks.length) {
+    const middleIndex = Math.floor(validChunks.length / 2);
+    const middle = validChunks[middleIndex];
     if (middle) {
-      addQuery(document.slice(middle.start, middle.end), "middle");
+      addQuery(
+        document.slice(middle.start, middle.end),
+        "middle",
+        [middle.chunkId],
+      );
     }
   }
 
-  if (embeddingRequestCap > 2 && chunks.length) {
-    const tail = chunks[chunks.length - 1];
+  if (embeddingRequestCap > 2 && validChunks.length) {
+    const tail = validChunks[validChunks.length - 1];
     if (tail) {
-      addQuery(document.slice(tail.start, tail.end), "tail");
+      addQuery(document.slice(tail.start, tail.end), "tail", [tail.chunkId]);
     }
   }
 
@@ -1688,12 +1977,9 @@ export async function retrieveWritingKnowledgeContext(
     const terms = relevanceTerms([
       document,
       ...(query.sentences ?? []).slice(0, 20).map(({ text }) => text),
-    ].join("\n"));
-    const regions = [document.slice(0, 2000), document.slice(Math.max(0, Math.floor(document.length / 2) - 1000), Math.floor(document.length / 2) + 1000), document.slice(-2000)];
-    const regionKeywords = regions.map(normalizeWritingKeywords);
-    const keywordTokens = [...new Set(regionKeywords.flatMap(r => r.tokens.slice(0, 20)))].slice(0, 60);
-    const keywordPhrases = [...new Set(regionKeywords.flatMap(r => r.phrases.slice(0, 20)))].slice(0, 60);
-    for (const term of [...keywordTokens, ...keywordPhrases]) terms.add(term);
+    ].join("\n"), query.language);
+    const { tokens: keywordTokens, phrases: keywordPhrases } =
+      retrievalKeywordTerms(document, query.language);
     const keywordEnabled =
       keywordTokens.length > 0
       && writingKeywordCandidatesEnabled();
@@ -1841,22 +2127,22 @@ export async function retrieveWritingKnowledgeContext(
         const vectorResult = await retrievePreDetectionVectorCandidates(
           query,
           budgetState,
-          planned.text,
+          planned,
         );
         embeddingRequestCount += vectorResult.diagnostics.embeddingRequestCount;
         vectorQueryCount += vectorResult.diagnostics.vectorQueryCount;
         if (vectorResult.diagnostics.skipReason) {
           partialFailures.push(vectorResult.diagnostics.skipReason);
         }
-        for (const rule of vectorResult.rules) {
-          vectorRules.push({ ...rule, focusQueryIds: [planned.queryId] });
-        }
+        vectorRules.push(...vectorResult.rules);
       }
     } else {
       vectorSkipReason = "VECTOR_FEATURE_DISABLED";
     }
 
-    const lexical = (rule: WritingRuleReference) => relevanceScore(rule, terms);
+    const lexicalEvidence = (rule: WritingRuleReference) =>
+      relevanceEvidence(rule, terms, query.language);
+    const lexical = (rule: WritingRuleReference) => lexicalEvidence(rule).score;
     const pool = new Map<string, WritingRuleReference>();
     const add = (rule: WritingRuleReference, channel: "metadata" | "keyword" | "vector") => {
       const previous = pool.get(rule.entryId);
@@ -1864,10 +2150,15 @@ export async function retrieveWritingKnowledgeContext(
       const same = previous?.version === rule.version ? previous : undefined;
       const sources = [...new Set([...(same?.sources ?? []), channel])].sort() as NonNullable<WritingRuleReference["sources"]>;
       const score = Math.max(same?.score ?? -1, rule.score ?? -1);
+      const queryScores = { ...(same?.queryScores ?? {}), ...(rule.queryScores ?? {}) };
+      const queryRanks = { ...(same?.queryRanks ?? {}), ...(rule.queryRanks ?? {}) };
       pool.set(rule.entryId, {
         ...rule, sources, source: sources.includes("vector") ? "vector" : "metadata",
         ...(score >= 0 ? { score } : {}),
-        focusQueryIds: [...new Set([...(same?.focusQueryIds ?? []), ...(rule.focusQueryIds ?? [])])].sort()
+        ...(Object.keys(queryScores).length ? { queryScores } : {}),
+        ...(Object.keys(queryRanks).length ? { queryRanks } : {}),
+        queryIds: [...new Set([...(same?.queryIds ?? []), ...(rule.queryIds ?? [])])].sort(),
+        focusIds: [...new Set([...(same?.focusIds ?? []), ...(rule.focusIds ?? [])])].sort(),
       });
     };
     for (const [channel, rows] of [["metadata", broadCandidates], ["keyword", keywordCandidates]] as const) {
@@ -1882,33 +2173,103 @@ export async function retrieveWritingKnowledgeContext(
     const tie = (a: WritingRuleReference, b: WritingRuleReference) => a.entryId.localeCompare(b.entryId);
     const config = writingFusionConfig();
     const focusRanges = (query.chunks ?? []).filter(c => Number.isSafeInteger(c.start) && Number.isSafeInteger(c.end) && c.start >= 0 && c.end > c.start && c.end <= document.length).slice(0, 240);
-    const focusTerms = focusRanges.map(c => ({ id: c.chunkId, terms: relevanceTerms(document.slice(c.start, c.end)) }));
-    for (const rule of candidates) {
-      rule.focusQueryIds = [...new Set([...(rule.focusQueryIds ?? []), ...focusTerms.filter(f => relevanceScore(rule, f.terms) >= 6).map(f => `chunk:${f.id}`)])].sort();
+    const focusTerms = focusRanges.map(c => ({
+      id: c.chunkId,
+      terms: relevanceTerms(document.slice(c.start, c.end), query.language),
+    }));
+    const vectorScoresByQuery = new Map<string, number[]>();
+    for (const rule of vectorRules) {
+      for (const [queryId, score] of Object.entries(rule.queryScores ?? {})) {
+        const scores = vectorScoresByQuery.get(queryId) ?? [];
+        scores.push(score);
+        vectorScoresByQuery.set(queryId, scores);
+      }
     }
-    const metadataRank = candidates.filter(r => r.sources?.includes("metadata") && lexical(r) >= 2).sort((a, b) => lexical(b) - lexical(a) || tie(a, b));
-    const keywordRank = candidates.filter(r => r.sources?.includes("keyword") && lexical(r) >= 2).sort((a, b) => lexical(b) - lexical(a) || tie(a, b));
+    for (const scores of vectorScoresByQuery.values()) scores.sort((a, b) => b - a);
+    for (const rule of candidates) {
+      const lexicalFocusIds = focusTerms
+        .filter((focus) => {
+          const evidence = relevanceEvidence(rule, focus.terms, query.language);
+          return hasStrongLexicalEvidence(evidence);
+        })
+        .map((focus) => `chunk:${focus.id}`);
+      rule.focusIds = [...new Set([...(rule.focusIds ?? []), ...lexicalFocusIds])].sort();
+      rule.lexicalScore = lexical(rule);
+    }
+    const hasLexicalEvidence = (rule: WritingRuleReference) =>
+      hasStrongLexicalEvidence(lexicalEvidence(rule));
+    const metadataRank = candidates.filter(r => r.sources?.includes("metadata") && hasLexicalEvidence(r)).sort((a, b) => lexical(b) - lexical(a) || tie(a, b));
+    const keywordRank = candidates.filter(r => r.sources?.includes("keyword") && hasLexicalEvidence(r)).sort((a, b) => lexical(b) - lexical(a) || tie(a, b));
     const vectorRank = candidates.filter(r => r.sources?.includes("vector")).sort((a, b) => (b.score ?? 0) - (a.score ?? 0) || tie(a, b));
+    const plan = writingVectorCandidatesEnabled()
+      ? planWritingAdaptiveQueries(document, query.sentences, query.chunks, budget.maxEmbeddingRequests)
+      : { embeddingRequestCap: 0, plannedQueries: [] };
+    const queryById = new Map(plan.plannedQueries.map((planned) => [planned.queryId, planned]));
+    const singleCandidateFallbackId = partialFailures.length > 0 && broadCandidates.length === 1
+      ? broadCandidates[0]?.entryId
+      : undefined;
+    const getSemanticFocusIds = (rule: WritingRuleReference) =>
+      Object.entries(rule.queryRanks ?? []).flatMap(([queryId, rank]) => {
+        const planned = queryById.get(queryId);
+        const queryScore = rule.queryScores?.[queryId] ?? 0;
+        const sortedScores = vectorScoresByQuery.get(queryId) ?? [];
+        const nextScore = sortedScores[rank] ?? Math.max(vectorMinScore(), 0.70);
+        if (
+          rank !== 1
+          || queryScore < Math.max(vectorMinScore(), 0.70)
+          || queryScore - nextScore < 0.02
+        ) {
+          return [];
+        }
+        return (planned?.focusChunkIds ?? []).map((chunkId) => `chunk:${chunkId}`);
+      });
     const ranked = candidates.map(rule => {
       const m = metadataRank.indexOf(rule) + 1, k = keywordRank.indexOf(rule) + 1, v = vectorRank.indexOf(rule) + 1;
       const fusion = (m ? config.weights.metadata / (config.k + m) : 0) + (k ? config.weights.keyword / (config.k + k) : 0) + (v ? config.weights.vector / (config.k + v) : 0);
-      return { rule: { ...rule, channelRanks: { ...(m ? { metadata: m } : {}), ...(k ? { keyword: k } : {}), ...(v ? { vector: v } : {}) } }, fusion, relevance: lexical(rule) };
-    }).filter(x => x.relevance >= 2 || (x.rule.sources?.includes("vector") && (x.rule.score ?? 0) >= Math.max(vectorMinScore(), 0.70)) || (partialFailures.length > 0 && x.rule.sources?.includes("metadata")))
+      const evidence = lexicalEvidence(rule);
+      const semanticFocusIds = getSemanticFocusIds(rule);
+      const focusedSemanticSupport = semanticFocusIds.length > 0;
+      const unsegmentedSemanticSupport = focusRanges.length === 0
+        && v === 1
+        && (rule.score ?? 0) >= 0.85;
+      const semanticSupport = focusedSemanticSupport || unsegmentedSemanticSupport;
+      const lexicalSupport = hasStrongLexicalEvidence(evidence);
+      const metadataFallback = rule.entryId === singleCandidateFallbackId;
+      const relevant = lexicalSupport || semanticSupport || metadataFallback;
+      return {
+        rule: {
+          ...rule,
+          focusIds: [...new Set([...(rule.focusIds ?? []), ...semanticFocusIds])].sort(),
+          channelRanks: { ...(m ? { metadata: m } : {}), ...(k ? { keyword: k } : {}), ...(v ? { vector: v } : {}) },
+        },
+        fusion,
+        relevance: evidence.score,
+        relevant,
+      };
+    }).filter(x => x.relevant)
       .sort((a, b) => b.fusion - a.fusion || b.relevance - a.relevance || cefrDistance(a.rule.level!, query.level) - cefrDistance(b.rule.level!, query.level) || tie(a.rule, b.rule));
     const filteredCandidateCount = candidates.length - ranked.length;
     const rules: WritingRuleReference[] = [];
     let payloadChars = 2;
     const covered = new Set<string>();
     while (ranked.length && rules.length < budget.maxRules) {
-      const index = rules.length ? ranked.findIndex(x => x.relevance >= 2 && x.rule.focusQueryIds?.some(id => id.startsWith("chunk:") && !covered.has(id))) : 0;
+      const index = rules.length ? ranked.findIndex(x => x.relevant && x.rule.focusIds?.some(id => !covered.has(id))) : 0;
       const { rule } = ranked.splice(Math.max(0, index), 1)[0];
       if (rule.conceptKey && rules.some(r => r.conceptKey === rule.conceptKey && r.category === rule.category && r.errorCode === rule.errorCode && r.ruleVi === rule.ruleVi && r.level === rule.level && r.title === rule.title && JSON.stringify(r.examples) === JSON.stringify(rule.examples.slice(0, budget.maxExamplesPerRule)))) continue;
-      const examples = [...rule.examples].sort((a, b) => relevanceScore({ ...rule, title: "", ruleVi: "", errorCode: undefined, conceptKey: undefined, examples: [b] }, terms) - relevanceScore({ ...rule, title: "", ruleVi: "", errorCode: undefined, conceptKey: undefined, examples: [a] }, terms));
+      const examples = [...rule.examples].sort((a, b) => relevanceScore(
+        { ...rule, title: "", ruleVi: "", errorCode: undefined, conceptKey: undefined, examples: [b] },
+        terms,
+        query.language,
+      ) - relevanceScore(
+        { ...rule, title: "", ruleVi: "", errorCode: undefined, conceptKey: undefined, examples: [a] },
+        terms,
+        query.language,
+      ));
       const item = { ...rule, examples: examples.slice(0, budget.maxExamplesPerRule) };
       const size = JSON.stringify([...rules, item]).length;
       if (size > budget.maxPayloadChars || JSON.stringify([...rules, item].map(compactWritingRule)).length > Math.min(8000, budget.maxPayloadChars)) continue;
       rules.push(item); payloadChars = size;
-      for (const id of item.focusQueryIds ?? []) if (id.startsWith("chunk:")) covered.add(id);
+      for (const id of item.focusIds ?? []) covered.add(id);
     }
 
     if (process.env.NODE_ENV === "development") {
