@@ -6,7 +6,7 @@ import {
   makeAcceptanceFeedback,
   writingRequestId,
 } from "./writing-feedback-fixtures";
-import type { WritingRuleReference } from "../lib/writing/rule-search";
+import type { WritingRuleReference, CompactWritingRule, PreDetectionRetrievalQuery } from "../lib/writing/rule-search";
 import { buildWritingChunks, segmentWritingSentences } from "../lib/writing/preprocess";
 import { normalizeFeedback } from "../lib/writing/feedback-normalizer";
 import { validateCorrectionScope } from "../lib/writing/verify-feedback";
@@ -22,6 +22,10 @@ type TestCandidate = {
 
 let assessWriting: typeof import("../lib/writing/assess").assessWriting;
 let generateCalls = 0;
+let knowledgeCalls = 0;
+let knowledgeQuery: PreDetectionRetrievalQuery | undefined;
+let knowledgeResult: () => Promise<{ status: string; knowledgeRules?: CompactWritingRule[] }>;
+const originalKnowledgeGate = process.env.WRITING_KNOWLEDGE_FIRST_ENABLED;
 let detectionProvider: "groq" | "gemini" = "groq";
 let verificationEnv: NodeJS.ProcessEnv | undefined;
 let detectionResponse: unknown;
@@ -68,6 +72,10 @@ function ruleReference(entryId: string, source: "metadata" | "vector" = "metadat
 
 function setupState() {
   generateCalls = 0;
+  delete process.env.WRITING_KNOWLEDGE_FIRST_ENABLED;
+  knowledgeCalls = 0;
+  knowledgeQuery = undefined;
+  knowledgeResult = async () => ({ status: "empty" });
   detectionProvider = "groq";
   verificationEnv = undefined;
   retrievalCalls = 0;
@@ -122,6 +130,12 @@ before(async () => {
   });
   mock.module("../lib/writing/rule-search", {
     namedExports: {
+      retrieveWritingKnowledgeContext: async (query: PreDetectionRetrievalQuery) => {
+        knowledgeCalls++;
+        knowledgeQuery = query;
+        assert.equal(generateCalls, 0);
+        return knowledgeResult();
+      },
       retrieveWritingReferences: async (issue: unknown) => {
         retrievalCalls += 1;
         return retrieve(issue);
@@ -134,6 +148,8 @@ before(async () => {
 beforeEach(setupState);
 
 afterEach(() => {
+  if (originalKnowledgeGate === undefined) delete process.env.WRITING_KNOWLEDGE_FIRST_ENABLED;
+  else process.env.WRITING_KNOWLEDGE_FIRST_ENABLED = originalKnowledgeGate;
   for (const [key, value] of embeddingEnvironment) {
     if (value === undefined) delete process.env[key];
     else process.env[key] = value;
@@ -1035,4 +1051,55 @@ test("LC-03 long focus ranges preserve every source character and parent offsets
       for (let i = 1; i < ranges.length; i++) assert.equal(ranges[i - 1].end, ranges[i].start);
     }
   }
+});
+
+function knowledgeFixture(): CompactWritingRule {
+  return { entryId: "writing:en:fixture", version: 1, language: "en", level: "A1", category: "grammar",
+    title: "Verb agreement", ruleVi: "Use the appropriate verb form.", examples: [{ incorrect: "I has", corrected: "I have" }] };
+}
+
+test("KF05 disabled gate preserves original detection payload", async () => {
+  await assess();
+  assert.equal(knowledgeCalls, 0);
+  assert.equal(Object.hasOwn(detectionInput as object, "knowledgeRules"), false);
+  assert.equal(generateCalls, 2);
+});
+
+test("KF05 retrieves compact knowledge before detection without attaching references", async () => {
+  process.env.WRITING_KNOWLEDGE_FIRST_ENABLED = "true";
+  knowledgeResult = async () => ({ status: "found", knowledgeRules: [knowledgeFixture()] });
+  const feedback = await assess();
+  assert.equal(knowledgeCalls, 1);
+  assert.equal(knowledgeQuery?.document, acceptanceWritingSample);
+  assert.deepEqual(knowledgeQuery?.chunks, buildWritingChunks(segmentWritingSentences(acceptanceWritingSample, "en"), "en"));
+  assert.deepEqual((detectionInput as { knowledgeRules: unknown }).knowledgeRules, [knowledgeFixture()]);
+  assert.match(detectionInstructions, /không tạo lỗi cho câu đúng/u);
+  assert.equal(generateCalls, 2);
+  assert.equal(feedback.filter(item => "references" in item && item.references?.length).length, 0);
+});
+
+for (const status of ["empty", "unavailable", "throw"] as const) {
+  test(`KF05 ${status} retrieval preserves independent detection`, async () => {
+    process.env.WRITING_KNOWLEDGE_FIRST_ENABLED = "true";
+    knowledgeResult = async () => { if (status === "throw") throw new Error("timeout"); return { status }; };
+    const feedback = await assess();
+    assert.equal(knowledgeCalls, 1);
+    assert.equal(Object.hasOwn(detectionInput as object, "knowledgeRules"), false);
+    assert.deepEqual(feedbackCorrections(feedback), acceptanceCorrections.map(({ quote, replacement }) => ({ quote, replacement })));
+    assert.equal(generateCalls, 2);
+  });
+}
+
+test("KF05 bounds serialized context and excludes wrong-language rules", async () => {
+  process.env.WRITING_KNOWLEDGE_FIRST_ENABLED = "true";
+  knowledgeResult = async () => ({ status: "found", knowledgeRules: [
+    { ...knowledgeFixture(), language: "fr" },
+    { ...knowledgeFixture(), ruleVi: "x".repeat(9000) },
+    ...Array.from({ length: 6 }, (_, i) => ({ ...knowledgeFixture(), entryId: `fixture-${i}`, examples: Array(3).fill({ incorrect: "a", corrected: "b" }) })),
+  ] });
+  await assess();
+  const rules = (detectionInput as { knowledgeRules: CompactWritingRule[] }).knowledgeRules;
+  assert.equal(rules.length, 6);
+  assert.ok(JSON.stringify(rules).length <= 8000);
+  assert.ok(rules.every(rule => rule.language === "en" && rule.examples.length <= 2));
 });

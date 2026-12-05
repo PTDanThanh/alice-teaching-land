@@ -9,7 +9,7 @@ import { normalizeFeedback } from "./feedback-normalizer";
 import { validateNormalizedFeedback, type ValidatedFeedback } from "./feedback-validator";
 import { buildDetectionInstructions, readDetectionResponse, MAX_WRITING_FEEDBACK } from "./detection-contract";
 import { buildWritingChunks, segmentWritingSentences, type WritingSentence } from "./preprocess";
-import { retrieveWritingReferences, type WritingRuleReference } from "./rule-search";
+import { retrieveWritingKnowledgeContext, retrieveWritingReferences, type CompactWritingRule, type WritingRuleReference } from "./rule-search";
 import { applyVerificationResponse, buildVerificationInstructions, readVerificationResponse, validateCorrectionScope, verificationCandidateData, type FeedbackCandidate, type VerificationCounts } from "./verify-feedback";
 import { WRITING_INSTRUCTIONS_CRITERION, WRITING_WORD_LIMIT_CRITERION, type WritingFeedback, type WritingPromptSnapshot } from "./types";
 
@@ -156,9 +156,51 @@ export async function assessWriting(text: string, prompt: Snapshot, revisionId: 
   const wordLimitFeedback = makeWordLimitFeedback(text, prompt, revisionId);
   const limit = MAX_WRITING_FEEDBACK - (wordLimitFeedback ? 1 : 0);
   log("Detection Started", { requestId, revisionId, language: prompt.language, level: prompt.level, textLength: text.length, sentenceCount: sentences.length, chunkCount: chunks.length });
+  // KF05-02/04/05/06: optional, bounded reference context; never a prerequisite for detection.
+  let knowledgeRules: CompactWritingRule[] = [];
+  if (process.env.WRITING_KNOWLEDGE_FIRST_ENABLED === "true") {
+    const knowledgeStartedAt = performance.now();
+    try {
+      const context = await retrieveWritingKnowledgeContext({
+        requestId, language: prompt.language, level: prompt.level, document: text, sentences, chunks,
+      });
+      if (context.status === "found" && Array.isArray(context.knowledgeRules)) {
+        for (const rule of context.knowledgeRules.slice(0, 8)) {
+          const { entryId, version, language, level, category, errorCode, title, ruleVi, examples } = rule;
+          if (language !== prompt.language || !Array.isArray(examples)) continue;
+          const compact: CompactWritingRule = {
+            entryId,
+            version,
+            language,
+            level,
+            category,
+            ...(errorCode !== undefined ? { errorCode } : {}),
+            title,
+            ruleVi,
+            examples: examples.slice(0, 2).map(({ incorrect, corrected }) => ({
+              incorrect,
+              corrected,
+            })),
+          };
+          if (JSON.stringify([...knowledgeRules, compact]).length <= 8000) knowledgeRules.push(compact);
+        }
+      }
+      log("Pre-detection Knowledge", {
+        requestId, status: context.status, ruleCount: knowledgeRules.length,
+        payloadChars: JSON.stringify(knowledgeRules).length, durationMs: Math.round(performance.now() - knowledgeStartedAt)
+      });
+    } catch {
+      knowledgeRules = [];
+      log("Pre-detection Knowledge", {
+        requestId, status: "unavailable", ruleCount: 0,
+        durationMs: Math.round(performance.now() - knowledgeStartedAt)
+      });
+    }
+  }
   const detectionStartedAt = performance.now();
-  const detection = await generateJSON("writing-assessment", buildDetectionInstructions(prompt.language, sentences, limit), {
+  const detection = await generateJSON("writing-assessment", buildDetectionInstructions(prompt.language, sentences, limit, knowledgeRules.length > 0), {
     assignment: prompt.instructions, title: prompt.title, language: prompt.language, level: prompt.level, criteria, text, sentences, chunks, taxonomy,
+    ...(knowledgeRules.length ? { knowledgeRules } : {}),
   }, value => readDetectionResponse(value, limit));
   const coverage = new Map<string, boolean>();
   const sentenceIds = new Set(sentences.map(s => s.sentenceId));
