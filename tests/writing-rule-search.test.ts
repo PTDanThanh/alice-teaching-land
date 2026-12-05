@@ -1556,174 +1556,199 @@ test("KF-02C keyword feature gate is disabled unless explicitly enabled", async 
 });
 
 test("KF-03 adaptive planning caps short and long documents", () => {
-    const short = planWritingAdaptiveQueries(
-      "I has a book.",
-      [{ sentenceId: "s1", start: 0, end: 13, text: "I has a book." }],
-      [{ chunkId: "c1", sentenceId: "s1", start: 0, end: 13 }],
-      4,
-    );
-    assert.equal(short.embeddingRequestCap, 1);
-    assert.equal(short.plannedQueries.length, 1);
+  const short = planWritingAdaptiveQueries(
+    "I has a book.",
+    [{ sentenceId: "s1", start: 0, end: 13, text: "I has a book." }],
+    [{ chunkId: "c1", sentenceId: "s1", start: 0, end: 13 }],
+    4,
+  );
+  assert.equal(short.embeddingRequestCap, 1);
+  assert.equal(short.plannedQueries.length, 1);
 
-    const longDocument =
-      Array.from({ length: 300 }, (_, index) => `word${index}`).join(" ");
-    const chunks = [
-      { chunkId: "c1", sentenceId: "s1", start: 0, end: 150 },
-      { chunkId: "c2", sentenceId: "s1", start: 151, end: 300 },
-      { chunkId: "c3", sentenceId: "s1", start: 301, end: 500 },
-    ];
-    const long = planWritingAdaptiveQueries(longDocument, [], chunks, 4);
-    assert.equal(long.embeddingRequestCap, 4);
-    assert.ok(long.plannedQueries.length <= 4);
-    assert.equal(
-      new Set(long.plannedQueries.map(({ text }) => text)).size,
-      long.plannedQueries.length,
-    );
-  });
+  const longDocument =
+    Array.from({ length: 300 }, (_, index) => `word${index}`).join(" ");
+  const chunks = [
+    { chunkId: "c1", sentenceId: "s1", start: 0, end: 150 },
+    { chunkId: "c2", sentenceId: "s1", start: 151, end: 300 },
+    { chunkId: "c3", sentenceId: "s1", start: 301, end: 500 },
+  ];
+  const long = planWritingAdaptiveQueries(longDocument, [], chunks, 4);
+  assert.equal(long.embeddingRequestCap, 4);
+  assert.ok(long.plannedQueries.length <= 4);
+  assert.equal(
+    new Set(long.plannedQueries.map(({ text }) => text)).size,
+    long.plannedQueries.length,
+  );
+});
 
 test("KF-03 adaptive planning covers middle and tail focus ranges", () => {
-    const document = " ".repeat(0) + Array.from({ length: 180 }, (_, index) =>
-      index === 90 ? "middlekeyword" : index === 179 ? "tailkeyword" : `word${index}`,
-    ).join(" ");
-    const chunks = [
-      { chunkId: "c1", sentenceId: "s1", start: 0, end: 400 },
-      { chunkId: "c2", sentenceId: "s1", start: 401, end: 800 },
-      { chunkId: "c3", sentenceId: "s1", start: 801, end: document.length },
-    ];
-    const plan = planWritingAdaptiveQueries(document, [], chunks, 4);
-    assert.ok(plan.plannedQueries.some(({ source }) => source === "middle"));
-    assert.ok(plan.plannedQueries.some(({ source }) => source === "tail"));
-  });
+  const document = " ".repeat(0) + Array.from({ length: 180 }, (_, index) =>
+    index === 90 ? "middlekeyword" : index === 179 ? "tailkeyword" : `word${index}`,
+  ).join(" ");
+  const chunks = [
+    { chunkId: "c1", sentenceId: "s1", start: 0, end: 400 },
+    { chunkId: "c2", sentenceId: "s1", start: 401, end: 800 },
+    { chunkId: "c3", sentenceId: "s1", start: 801, end: document.length },
+  ];
+  const plan = planWritingAdaptiveQueries(document, [], chunks, 4);
+  assert.ok(plan.plannedQueries.some(({ source }) => source === "middle"));
+  assert.ok(plan.plannedQueries.some(({ source }) => source === "tail"));
+});
 
 test("KF-03 shared budget reserves concurrency and deadline", () => {
-    const state = createWritingRetrievalBudgetState({
-      maxCandidates: 20,
-      maxKeywordCandidates: 20,
-      maxVectorCandidates: 8,
-      maxRules: 8,
-      maxPayloadChars: 8_000,
-      metadataMaxTimeMs: 3_000,
-      vectorMaxTimeMs: 5_000,
-      embeddingMaxTimeMs: 12_000,
-      maxExamplesPerRule: 2,
-      maxMongoQueries: 6,
-      maxConcurrentOperations: 1,
-      maxEmbeddingRequests: 1,
-      maxVectorQueries: 1,
-      totalRetrievalDeadlineMs: 8_000,
-    });
-    const first = reserveWritingRetrievalOperation(state, "mongo");
-    assert.equal(first.allowed, true);
-    const second = reserveWritingRetrievalOperation(state, "embedding");
-    assert.equal(second.allowed, false);
-    assert.equal(second.reason, "CONCURRENT_OPERATION_LIMIT");
+  const state = createWritingRetrievalBudgetState({
+    maxCandidates: 20,
+    maxKeywordCandidates: 20,
+    maxVectorCandidates: 8,
+    maxRules: 8,
+    maxPayloadChars: 8_000,
+    metadataMaxTimeMs: 3_000,
+    vectorMaxTimeMs: 5_000,
+    embeddingMaxTimeMs: 12_000,
+    maxExamplesPerRule: 2,
+    maxMongoQueries: 6,
+    maxConcurrentOperations: 1,
+    maxEmbeddingRequests: 1,
+    maxVectorQueries: 1,
+    totalRetrievalDeadlineMs: 8_000,
   });
+  const first = reserveWritingRetrievalOperation(state, "mongo");
+  assert.equal(first.allowed, true);
+  const second = reserveWritingRetrievalOperation(state, "embedding");
+  assert.equal(second.allowed, false);
+  assert.equal(second.reason, "CONCURRENT_OPERATION_LIMIT");
+});
 
 test("KF-03 vector feature is disabled without the controlled gate", async () => {
-    delete process.env.WRITING_PRE_VECTOR_ENABLED;
-    mockDatabase({
-      documentResults: [documentRule("writing:en:metadata-only")],
-      vectorResults: [
-        documentRule("writing:en:vector-must-not-run") as unknown as MockRuleResult,
-      ],
-    });
-    let fetchCalls = 0;
-    mock.method(globalThis, "fetch", async () => {
-      fetchCalls++;
-      throw new Error("No embedding expected");
-    });
-    const context = await retrieveWritingKnowledgeContext({
-      language: "en",
-      level: "A1",
-      document: "I has a book.",
-    });
-    assert.equal(context.diagnostics.vectorQueryCount, 0);
-    assert.equal(context.diagnostics.embeddingRequestCount, 0);
-    assert.equal(context.diagnostics.vectorSkipReason, "VECTOR_FEATURE_DISABLED");
-    assert.equal(fetchCalls, 0);
+  delete process.env.WRITING_PRE_VECTOR_ENABLED;
+  mockDatabase({
+    documentResults: [documentRule("writing:en:metadata-only")],
+    vectorResults: [
+      documentRule("writing:en:vector-must-not-run") as unknown as MockRuleResult,
+    ],
   });
+  let fetchCalls = 0;
+  mock.method(globalThis, "fetch", async () => {
+    fetchCalls++;
+    throw new Error("No embedding expected");
+  });
+  const context = await retrieveWritingKnowledgeContext({
+    language: "en",
+    level: "A1",
+    document: "I has a book.",
+  });
+  assert.equal(context.diagnostics.vectorQueryCount, 0);
+  assert.equal(context.diagnostics.embeddingRequestCount, 0);
+  assert.equal(context.diagnostics.vectorSkipReason, "VECTOR_FEATURE_DISABLED");
+  assert.equal(fetchCalls, 0);
+});
 
 test("KF-03 vector retrieval requires exact profile model and dimension", async () => {
-    process.env.WRITING_PRE_VECTOR_ENABLED = "true";
-    process.env.WRITING_EMBEDDING_URL = "https://embedding.example.test";
-    process.env.WRITING_EMBEDDING_MODEL = "gemini-embedding-001";
-    process.env.WRITING_EMBEDDING_PROFILE = "writing-v1";
-    process.env.WRITING_EMBEDDING_DIMENSIONS = "3072";
-    delete process.env.WRITING_VECTOR_MIN_SCORE;
+  process.env.WRITING_PRE_VECTOR_ENABLED = "true";
+  process.env.WRITING_EMBEDDING_URL = "https://embedding.example.test";
+  process.env.WRITING_EMBEDDING_MODEL = "gemini-embedding-001";
+  process.env.WRITING_EMBEDDING_PROFILE = "writing-v1";
+  process.env.WRITING_EMBEDDING_DIMENSIONS = "3072";
+  delete process.env.WRITING_VECTOR_MIN_SCORE;
 
-    mockDatabase({
-      documentResults: [documentRule("writing:en:metadata")],
-      vectorResults: [
-        documentRule("writing:en:vector", {
-          level: "A1",
-          score: 0.91,
-        }) as unknown as MockRuleResult,
-      ],
-    });
-    mock.method(globalThis, "fetch", async () =>
-      Response.json({
-        data: [{ embedding: Array.from({ length: 3072 }, () => 0.5) }],
-      }),
-    );
-
-    const context = await retrieveWritingKnowledgeContext({
-      language: "en",
-      level: "A1",
-      document: "I has a book.",
-    });
-    assert.ok(context.rules.some(({ entryId }) => entryId === "writing:en:vector"));
-    assert.equal(context.diagnostics.vectorQueryCount, 1);
-    assert.equal(context.diagnostics.embeddingRequestCount, 1);
+  mockDatabase({
+    documentResults: [documentRule("writing:en:metadata")],
+    vectorResults: [
+      documentRule("writing:en:vector", {
+        level: "A1",
+        score: 0.91,
+      }) as unknown as MockRuleResult,
+    ],
   });
+  mock.method(globalThis, "fetch", async () =>
+    Response.json({
+      data: [{ embedding: Array.from({ length: 3072 }, () => 0.5) }],
+    }),
+  );
+
+  const context = await retrieveWritingKnowledgeContext({
+    language: "en",
+    level: "A1",
+    document: "I has a book.",
+  });
+  assert.ok(context.rules.some(({ entryId }) => entryId === "writing:en:vector"));
+  assert.equal(context.diagnostics.vectorQueryCount, 1);
+  assert.equal(context.diagnostics.embeddingRequestCount, 1);
+});
 
 test("KF-03 rejects invalid vector dimensions and stays on metadata fallback", async () => {
-    process.env.WRITING_PRE_VECTOR_ENABLED = "true";
-    process.env.WRITING_EMBEDDING_URL = "https://embedding.example.test";
-    process.env.WRITING_EMBEDDING_MODEL = "gemini-embedding-001";
-    process.env.WRITING_EMBEDDING_PROFILE = "writing-v1";
-    process.env.WRITING_EMBEDDING_DIMENSIONS = "3072";
-    mockDatabase({
-      documentResults: [documentRule("writing:en:fallback")],
-    });
-    mock.method(globalThis, "fetch", async () =>
-      Response.json({
-        data: [{ embedding: [0.5, 0.5] }],
-      }),
-    );
-
-    const context = await retrieveWritingKnowledgeContext({
-      language: "en",
-      level: "A1",
-      document: "I has a book.",
-    });
-    assert.equal(context.rules[0].entryId, "writing:en:fallback");
-    assert.ok(
-      context.diagnostics.partialFailures.includes("INVALID_EMBEDDING_RESULT")
-      || context.diagnostics.partialFailures.includes("EMBEDDING_FAILED"),
-    );
+  process.env.WRITING_PRE_VECTOR_ENABLED = "true";
+  process.env.WRITING_EMBEDDING_URL = "https://embedding.example.test";
+  process.env.WRITING_EMBEDDING_MODEL = "gemini-embedding-001";
+  process.env.WRITING_EMBEDDING_PROFILE = "writing-v1";
+  process.env.WRITING_EMBEDDING_DIMENSIONS = "3072";
+  mockDatabase({
+    documentResults: [documentRule("writing:en:fallback")],
   });
+  mock.method(globalThis, "fetch", async () =>
+    Response.json({
+      data: [{ embedding: [0.5, 0.5] }],
+    }),
+  );
+
+  const context = await retrieveWritingKnowledgeContext({
+    language: "en",
+    level: "A1",
+    document: "I has a book.",
+  });
+  assert.equal(context.rules[0].entryId, "writing:en:fallback");
+  assert.ok(
+    context.diagnostics.partialFailures.includes("INVALID_EMBEDDING_RESULT")
+    || context.diagnostics.partialFailures.includes("EMBEDDING_FAILED"),
+  );
+});
 
 test("KF-04 denied Mongo reservation does not start keyword query", async () => {
   const db = mockDatabase({ documentResults: [documentRule("writing:en:budget")] });
   delete process.env.WRITING_PRE_VECTOR_ENABLED;
-  const context = await retrieveWritingKnowledgeContext({language:"en",level:"A1",document:"She go to school.",budget:{maxMongoQueries:1}});
-  assert.equal(db.keywordPipelines.length,0);
-  assert.equal(context.diagnostics.totalMongoQueryCount,1);
+  const context = await retrieveWritingKnowledgeContext({ language: "en", level: "A1", document: "She go to school.", budget: { maxMongoQueries: 1 } });
+  assert.equal(db.keywordPipelines.length, 0);
+  assert.equal(context.diagnostics.totalMongoQueryCount, 1);
 });
 
 test("KF-04 same-version provenance and serialized array size", async () => {
   delete process.env.WRITING_PRE_VECTOR_ENABLED;
   const rule = documentRule("writing:en:shared");
-  mockDatabase({documentResults:[rule],keywordResults:[rule]});
-  const context = await retrieveWritingKnowledgeContext({language:"en",level:"A1",document:"She go to school."});
-  assert.deepEqual(context.rules[0].sources,["keyword","metadata"]);
-  assert.equal(context.diagnostics.payloadChars,JSON.stringify(context.rules).length);
+  mockDatabase({ documentResults: [rule], keywordResults: [rule] });
+  const context = await retrieveWritingKnowledgeContext({ language: "en", level: "A1", document: "She go to school." });
+  assert.deepEqual(context.rules[0].sources, ["keyword", "metadata"]);
+  assert.equal(context.diagnostics.payloadChars, JSON.stringify(context.rules).length);
 });
 
 test("KF-04 confirmed empty language skips embedding", async () => {
-  process.env.WRITING_PRE_VECTOR_ENABLED="true";
-  mockDatabase({documentResults:[],keywordResults:[]});
-  const context = await retrieveWritingKnowledgeContext({language:"fr",level:"A1",document:"Elle mange."});
-  assert.equal(context.diagnostics.embeddingRequestCount,0);
-  assert.equal(context.diagnostics.vectorSkipReason,"NO_APPROVED_LANGUAGE_RULES");
+  process.env.WRITING_PRE_VECTOR_ENABLED = "true";
+  mockDatabase({ documentResults: [], keywordResults: [] });
+  const context = await retrieveWritingKnowledgeContext({ language: "fr", level: "A1", document: "Elle mange." });
+  assert.equal(context.diagnostics.embeddingRequestCount, 0);
+  assert.equal(context.diagnostics.vectorSkipReason, "NO_APPROVED_LANGUAGE_RULES");
+});
+
+
+test("KF04-P2 validates configurable RRF weights", async () => {
+  const { writingFusionConfig } = await import("../lib/writing/rule-search");
+  assert.deepEqual(writingFusionConfig
+    ({
+      NODE_ENV: "test", WRITING_PRE_RRF_K: "0", WRITING_PRE_RRF_METADATA_WEIGHT: "NaN", WRITING_PRE_RRF_KEYWORD_WEIGHT: "2", WRITING_PRE_RRF_VECTOR_WEIGHT: ""
+    }), { k: 60, weights: { metadata: 0.5, keyword: 2, vector: 1 } });
+});
+
+test("KF04-P2 compact context excludes retrieval diagnostics", async () => {
+  mockDatabase({ documentResults: [documentRule("writing:en:compact")] });
+  const context = await retrieveWritingKnowledgeContext({ language: "en", level: "A1", document: "She go to school." });
+  assert.equal(context.knowledgeRules?.length, 1);
+  assert.equal(context.diagnostics.compactPayloadChars, JSON.stringify(context.knowledgeRules).length);
+  assert.equal(Object.hasOwn(context.knowledgeRules![0], "sources"), false);
+  assert.equal(Object.hasOwn(context.knowledgeRules![0], "channelRanks"), false);
+});
+
+test("KF04-P2 lexical focus uses original chunk offsets", async () => {
+  mockDatabase({ documentResults: [documentRule("writing:en:focus")] });
+  const document = "Yesterday. She go.";
+  const context = await retrieveWritingKnowledgeContext({ language: "en", level: "A1", document, chunks: [{ chunkId: "tail", sentenceId: "s2", start: 11, end: document.length }] });
+  assert.ok(context.diagnostics.coveredFocusIds?.includes("chunk:tail"));
 });

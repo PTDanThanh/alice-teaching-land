@@ -127,7 +127,11 @@ export type WritingRetrievalBudget = {
 export type WritingKnowledgeContext = {
   status: "found" | "empty" | "unavailable";
   rules: WritingRuleReference[];
+  knowledgeRules?: CompactWritingRule[];
   diagnostics: {
+    compactPayloadChars?: number;
+    coveredFocusIds?: string[];
+    filteredCandidateCount?: number;
     candidateCount: number;
     returnedRuleCount: number;
     payloadChars: number;
@@ -195,6 +199,45 @@ export function writingVectorCandidatesEnabled(
   env: NodeJS.ProcessEnv = process.env,
 ): boolean {
   return env.WRITING_PRE_VECTOR_ENABLED === "true";
+}
+
+export type CompactWritingRule = Pick<WritingRuleReference,
+  "entryId" | "version" | "language" | "level" | "category" | "errorCode" | "title" | "ruleVi" | "examples">;
+
+export function writingFusionConfig(env: NodeJS.ProcessEnv = process.env) {
+  const read = (key: string, fallback: number, min: number, max: number) => {
+    const raw = env[key];
+    const value = raw?.trim() ? Number(raw) : NaN;
+    return Number.isFinite(value) && value >= min && value <= max ? value : fallback;
+  };
+  return {
+    k: read("WRITING_PRE_RRF_K", 60, 1, 200), weights: {
+      metadata: read("WRITING_PRE_RRF_METADATA_WEIGHT", 0.5, 0.1, 5),
+      keyword: read("WRITING_PRE_RRF_KEYWORD_WEIGHT", 1, 0.1, 5),
+      vector: read("WRITING_PRE_RRF_VECTOR_WEIGHT", 1, 0.1, 5),
+    }
+  };
+}
+
+export function compactWritingRule(rule: WritingRuleReference): CompactWritingRule {
+  const { entryId, version, language, level, category, errorCode, title, ruleVi, examples } = rule;
+  return { entryId, version, language, level, category, errorCode, title, ruleVi, examples };
+}
+
+// Bound caller waiting time even if connection establishment or a driver ignores maxTimeMS.
+// The underlying operation is not assumed cancelled; no further work is started after deadline.
+async function beforeWritingDeadline<T>(state: WritingRetrievalBudgetState, run: () => Promise<T>): Promise<T> {
+  const remaining = state.deadlineAt - Date.now();
+  if (remaining <= 0) { state.exhaustionReason = "TOTAL_RETRIEVAL_DEADLINE"; throw new Error("TOTAL_RETRIEVAL_DEADLINE"); }
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([run(), new Promise<never>((_, reject) => {
+      timer = setTimeout(() => {
+        state.exhaustionReason = "TOTAL_RETRIEVAL_DEADLINE";
+        reject(new Error("TOTAL_RETRIEVAL_DEADLINE"));
+      }, remaining);
+    })]);
+  } finally { if (timer !== undefined) clearTimeout(timer); }
 }
 
 const MIN_PRE_DETECTION_DOCUMENT_CHARS = 1;
@@ -1290,7 +1333,7 @@ export async function retrievePreDetectionVectorCandidates(
 
   try {
     embeddingRequestCount = 1;
-    const embedding = await createWritingEmbedding(plannedText.slice(0, 2_000), { timeoutMs: Math.min(embeddingReservation.remainingMs, budgetState.budget.embeddingMaxTimeMs) });
+    const embedding = await beforeWritingDeadline(budgetState, () => createWritingEmbedding(plannedText.slice(0, 2_000), { timeoutMs: Math.min(embeddingReservation.remainingMs, budgetState.budget.embeddingMaxTimeMs) }));
     releaseWritingRetrievalOperation(budgetState);
 
     if (
@@ -1332,10 +1375,11 @@ export async function retrievePreDetectionVectorCandidates(
     }
 
     try {
-      const entries = await collection();
+      const entries = await beforeWritingDeadline(budgetState, collection);
+      if (Date.now() >= budgetState.deadlineAt) throw new Error("TOTAL_RETRIEVAL_DEADLINE");
       mongoQueryCount = 1;
       vectorQueryCount = 1;
-      const candidates: VectorCandidate[] = await entries.aggregate<VectorCandidate>(
+      const candidates: VectorCandidate[] = await beforeWritingDeadline(budgetState, () => entries.aggregate<VectorCandidate>(
         [
           {
             $vectorSearch: {
@@ -1390,7 +1434,7 @@ export async function retrievePreDetectionVectorCandidates(
             Math.max(1, budgetState.deadlineAt - Date.now()),
           ),
         },
-      ).toArray();
+      ).toArray());
 
       const rules = candidates
         .filter((candidate) =>
@@ -1602,7 +1646,7 @@ export async function retrieveWritingKnowledgeContext(
   query: PreDetectionRetrievalQuery,
 ): Promise<WritingKnowledgeContext> {
   const startedAt = Date.now();
-  let metadataQueryCount = 1;
+  let metadataQueryCount = 0;
   const budget = normalizePreDetectionBudget(query.budget);
   const budgetState = createWritingRetrievalBudgetState(budget, startedAt);
   const document =
@@ -1640,7 +1684,7 @@ export async function retrieveWritingKnowledgeContext(
   }
 
   try {
-    const entries = await collection();
+    const entries = await beforeWritingDeadline(budgetState, collection);
     const terms = relevanceTerms([
       document,
       ...(query.sentences ?? []).slice(0, 20).map(({ text }) => text),
@@ -1741,21 +1785,21 @@ export async function retrieveWritingKnowledgeContext(
       : { allowed: true, remainingMs: budgetState.deadlineAt - Date.now() };
 
     const [broadResult, keywordResult] = await Promise.allSettled([
-      broadReservation.allowed ? entries.aggregate<
+      broadReservation.allowed ? beforeWritingDeadline(budgetState, () => entries.aggregate<
         Omit<WritingRuleReference, "source"> & { approvedAt: unknown }
       >(broadPipeline, {
         maxTimeMS: broadReservation.allowed
           ? Math.min(budget.metadataMaxTimeMs, broadReservation.remainingMs)
           : 100,
-      }).toArray() : Promise.resolve([]),
+      }).toArray()) : Promise.resolve([]),
       keywordPipeline.length && keywordReservation.allowed
-        ? entries.aggregate<
+        ? beforeWritingDeadline(budgetState, () => entries.aggregate<
           Omit<WritingRuleReference, "source"> & { approvedAt: unknown }
         >(keywordPipeline, {
           maxTimeMS: keywordReservation.allowed
             ? Math.min(budget.metadataMaxTimeMs, keywordReservation.remainingMs)
             : 100,
-        }).toArray()
+        }).toArray())
         : Promise.resolve([]),
     ]);
     if (broadReservation.allowed) releaseWritingRetrievalOperation(budgetState);
@@ -1836,27 +1880,35 @@ export async function retrieveWritingKnowledgeContext(
     for (const rule of vectorRules) add(rule, "vector");
     const candidates = [...pool.values()];
     const tie = (a: WritingRuleReference, b: WritingRuleReference) => a.entryId.localeCompare(b.entryId);
+    const config = writingFusionConfig();
+    const focusRanges = (query.chunks ?? []).filter(c => Number.isSafeInteger(c.start) && Number.isSafeInteger(c.end) && c.start >= 0 && c.end > c.start && c.end <= document.length).slice(0, 240);
+    const focusTerms = focusRanges.map(c => ({ id: c.chunkId, terms: relevanceTerms(document.slice(c.start, c.end)) }));
+    for (const rule of candidates) {
+      rule.focusQueryIds = [...new Set([...(rule.focusQueryIds ?? []), ...focusTerms.filter(f => relevanceScore(rule, f.terms) >= 6).map(f => `chunk:${f.id}`)])].sort();
+    }
+    const metadataRank = candidates.filter(r => r.sources?.includes("metadata") && lexical(r) >= 2).sort((a, b) => lexical(b) - lexical(a) || tie(a, b));
     const keywordRank = candidates.filter(r => r.sources?.includes("keyword") && lexical(r) >= 2).sort((a, b) => lexical(b) - lexical(a) || tie(a, b));
     const vectorRank = candidates.filter(r => r.sources?.includes("vector")).sort((a, b) => (b.score ?? 0) - (a.score ?? 0) || tie(a, b));
     const ranked = candidates.map(rule => {
-      const k = keywordRank.indexOf(rule) + 1, v = vectorRank.indexOf(rule) + 1;
-      const fusion = (k ? 1 / (60 + k) : 0) + (v ? 1 / (60 + v) : 0);
-      return { rule: { ...rule, channelRanks: { ...(k ? { keyword: k } : {}), ...(v ? { vector: v } : {}) } }, fusion, relevance: lexical(rule) };
-    }).filter(x => x.fusion > 0 || x.relevance >= 2 || (partialFailures.length > 0 && x.rule.sources?.includes("metadata")))
+      const m = metadataRank.indexOf(rule) + 1, k = keywordRank.indexOf(rule) + 1, v = vectorRank.indexOf(rule) + 1;
+      const fusion = (m ? config.weights.metadata / (config.k + m) : 0) + (k ? config.weights.keyword / (config.k + k) : 0) + (v ? config.weights.vector / (config.k + v) : 0);
+      return { rule: { ...rule, channelRanks: { ...(m ? { metadata: m } : {}), ...(k ? { keyword: k } : {}), ...(v ? { vector: v } : {}) } }, fusion, relevance: lexical(rule) };
+    }).filter(x => x.relevance >= 2 || (x.rule.sources?.includes("vector") && (x.rule.score ?? 0) >= Math.max(vectorMinScore(), 0.70)) || (partialFailures.length > 0 && x.rule.sources?.includes("metadata")))
       .sort((a, b) => b.fusion - a.fusion || b.relevance - a.relevance || cefrDistance(a.rule.level!, query.level) - cefrDistance(b.rule.level!, query.level) || tie(a.rule, b.rule));
+    const filteredCandidateCount = candidates.length - ranked.length;
     const rules: WritingRuleReference[] = [];
     let payloadChars = 2;
     const covered = new Set<string>();
     while (ranked.length && rules.length < budget.maxRules) {
-      const index = rules.length ? ranked.findIndex(x => x.fusion > 0 && x.rule.focusQueryIds?.some(id => !covered.has(id))) : 0;
+      const index = rules.length ? ranked.findIndex(x => x.relevance >= 2 && x.rule.focusQueryIds?.some(id => id.startsWith("chunk:") && !covered.has(id))) : 0;
       const { rule } = ranked.splice(Math.max(0, index), 1)[0];
       if (rule.conceptKey && rules.some(r => r.conceptKey === rule.conceptKey && r.category === rule.category && r.errorCode === rule.errorCode && r.ruleVi === rule.ruleVi && r.level === rule.level && r.title === rule.title && JSON.stringify(r.examples) === JSON.stringify(rule.examples.slice(0, budget.maxExamplesPerRule)))) continue;
       const examples = [...rule.examples].sort((a, b) => relevanceScore({ ...rule, title: "", ruleVi: "", errorCode: undefined, conceptKey: undefined, examples: [b] }, terms) - relevanceScore({ ...rule, title: "", ruleVi: "", errorCode: undefined, conceptKey: undefined, examples: [a] }, terms));
       const item = { ...rule, examples: examples.slice(0, budget.maxExamplesPerRule) };
       const size = JSON.stringify([...rules, item]).length;
-      if (size > budget.maxPayloadChars) continue;
+      if (size > budget.maxPayloadChars || JSON.stringify([...rules, item].map(compactWritingRule)).length > Math.min(8000, budget.maxPayloadChars)) continue;
       rules.push(item); payloadChars = size;
-      for (const id of item.focusQueryIds ?? []) covered.add(id);
+      for (const id of item.focusQueryIds ?? []) if (id.startsWith("chunk:")) covered.add(id);
     }
 
     if (process.env.NODE_ENV === "development") {
@@ -1892,7 +1944,11 @@ export async function retrieveWritingKnowledgeContext(
     return {
       status: rules.length ? "found" : partialFailures.length ? "unavailable" : "empty",
       rules,
+      knowledgeRules: rules.map(compactWritingRule),
       diagnostics: {
+        compactPayloadChars: JSON.stringify(rules.map(compactWritingRule)).length,
+        coveredFocusIds: [...covered].sort(),
+        filteredCandidateCount,
         candidateCount: candidates.length,
         returnedRuleCount: rules.length,
         payloadChars,
@@ -1950,7 +2006,7 @@ export async function retrieveWritingKnowledgeContext(
         chunkCount: query.chunks?.length ?? 0,
         budgetExhaustedReason: budgetState.exhaustionReason,
         vectorSkipReason: writingVectorCandidatesEnabled() ? "RETRIEVAL_FAILED" : "VECTOR_FEATURE_DISABLED",
-        partialFailures: ["METADATA_OR_KEYWORD_RETRIEVAL_FAILED"],
+        partialFailures: [budgetState.exhaustionReason ?? "METADATA_OR_KEYWORD_RETRIEVAL_FAILED"],
         durationMs: Date.now() - startedAt,
       },
     };
