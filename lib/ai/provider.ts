@@ -71,6 +71,15 @@ type GeminiResponse = {
 // 2. WAIT HELPER
 // =============================================================
 
+function safeFinishReason(value: unknown) {
+  return typeof value === "string" && /^(stop|length|content_filter|tool_calls|STOP|MAX_TOKENS|SAFETY|RECITATION|OTHER|FINISH_REASON_UNSPECIFIED)$/.test(value) ? value : null;
+}
+
+function jsonParseOffset(error: unknown) {
+  const match = error instanceof SyntaxError ? /\bposition (\d+)\b/.exec(error.message) : null;
+  return match ? Number(match[1]) : null;
+}
+
 const wait = (ms: number) =>
   new Promise<void>(resolve => setTimeout(resolve, ms));
 
@@ -276,7 +285,8 @@ export function createAIProvider(
   async function generate(
     config: ProviderConfig,
     r: AIRequest,
-    json: boolean
+    json: boolean,
+    diagnostic: Record<string, unknown>
   ) {
 
     let content: unknown;
@@ -351,6 +361,8 @@ export function createAIProvider(
         );
 
       const choice = response?.choices?.[0];
+      diagnostic.finishReason = safeFinishReason(choice?.finish_reason);
+      diagnostic.responseChars = typeof choice?.message?.content === "string" ? choice.message.content.length : null;
 
       if (choice?.finish_reason === "length") {
         throw new AIError(
@@ -436,6 +448,10 @@ export function createAIProvider(
           r.timeoutMs
         );
       const candidate = response?.candidates?.[0];
+      diagnostic.finishReason = safeFinishReason(candidate?.finishReason);
+      diagnostic.responseChars = Array.isArray(candidate?.content?.parts)
+        ? candidate.content.parts.reduce((sum, part) => sum + (!part?.thought && typeof part?.text === "string" ? part.text.length : 0), 0)
+        : null;
 
       if (candidate?.finishReason === "MAX_TOKENS") {
         throw new AIError(
@@ -504,6 +520,8 @@ export function createAIProvider(
     // 8.4. RESPONSE VALIDATION
     // =========================================================
 
+    diagnostic.responseChars = typeof content === "string" ? content.length : null;
+    diagnostic.usage = tokens;
     if (
       typeof content !== "string" ||
       !content.trim() ||
@@ -533,7 +551,8 @@ export function createAIProvider(
         usage: tokens,
       };
 
-    } catch {
+    } catch (error) {
+      diagnostic.parseOffset = jsonParseOffset(error);
 
       throw new AIError(
         "AI_INVALID_JSON"
@@ -571,6 +590,7 @@ export function createAIProvider(
 
     let limited = false;
     let retryAfterMs: number | null = null;
+    let terminalProviderErrorCode: string | null = null;
 
     // ---------------------------------------------------------
     // 9.1. PROVIDER LOOP
@@ -618,8 +638,9 @@ export function createAIProvider(
           break;
         }
 
+        const startedAt = Date.now();
+        const diagnostic: Record<string, unknown> = { maxOutputTokens: cfg.maxTokens };
         try {
-          const startedAt = Date.now();
           const result = await generate(
 
             p,
@@ -639,7 +660,8 @@ export function createAIProvider(
               inference: cfg.inference[p.id]
             },
 
-            json
+            json,
+            diagnostic
           );
 
           // ---------------------------------------------------
@@ -658,6 +680,7 @@ export function createAIProvider(
             provider: p.id,
             model: p.model,
             outcome: "ok",
+            ...(task === "writing-assessment" ? diagnostic : {}),
             attempt: attempt + 1,
 
             durationMs: Date.now() - startedAt,
@@ -721,6 +744,7 @@ export function createAIProvider(
               );
 
           limited ||= e.code === "AI_HTTP_429";
+          if (!e.retryable) terminalProviderErrorCode = e.code;
           if (e.code === "AI_HTTP_429" && e.retryAfterMs !== null) {
             retryAfterMs = Math.max(retryAfterMs ?? 0, e.retryAfterMs);
           }
@@ -738,6 +762,7 @@ export function createAIProvider(
             model: p.model,
 
             outcome: e.code,
+            ...(task === "writing-assessment" ? { ...diagnostic, durationMs: Date.now() - startedAt } : {}),
 
             attempt: attempt + 1,
 
@@ -803,7 +828,7 @@ export function createAIProvider(
 
           ? "AI_DEADLINE_EXCEEDED"
 
-          : "AI_ALL_PROVIDERS_FAILED",
+          : terminalProviderErrorCode ?? "AI_ALL_PROVIDERS_FAILED",
 
       false,
 

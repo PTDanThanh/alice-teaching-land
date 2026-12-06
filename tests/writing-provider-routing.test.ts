@@ -97,3 +97,41 @@ test("request-scoped preferred-provider failure falls back to the configured fre
     url.includes("generativelanguage.googleapis.com") ? "gemini" : "groq",
   ), ["gemini", "groq"]);
 });
+
+test("WIA04 malformed JSON is distinguished from truncated provider output", async () => {
+  const provider = createAIProvider({
+    sleep: async () => undefined,
+    fetchImpl: async () => Response.json({
+      choices: [{ finish_reason: "stop", message: { content: '{"verifications":[' } }],
+      usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 },
+    }),
+  });
+  await assert.rejects(
+    provider.generateJSON(
+      "writing-assessment",
+      "mock",
+      {},
+      value => value,
+      { ...providerEnvironment("groq", "gemini"), AI_WRITING_ASSESSMENT_FALLBACK: "" },
+    ),
+    (error: unknown) => error instanceof Error && error.message === "AI_INVALID_JSON",
+  );
+
+  const truncated = createAIProvider({
+    sleep: async () => undefined,
+    fetchImpl: async () => Response.json({
+      choices: [{ finish_reason: "length", message: { content: '{"verifications":[]' } }],
+      usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 },
+    }),
+  });
+  await assert.rejects(
+    truncated.generateJSON(
+      "writing-assessment",
+      "mock",
+      {},
+      value => value,
+      { ...providerEnvironment("groq", "gemini"), AI_WRITING_ASSESSMENT_FALLBACK: "" },
+    ),
+    (error: unknown) => error instanceof Error && error.message === "AI_OUTPUT_TRUNCATED",
+  );
+});
