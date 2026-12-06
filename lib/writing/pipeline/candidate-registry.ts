@@ -26,6 +26,15 @@ export type RegistryCandidate = Readonly<{
   resolution: CandidateResolution;
 }>;
 
+// Freeze the cloned legacy DTO, including nested anchors and references.
+function freezeSnapshot<T>(value: T): T {
+  if (value !== null && typeof value === "object") {
+    for (const child of Object.values(value)) freezeSnapshot(child);
+    Object.freeze(value);
+  }
+  return value;
+}
+
 function exactAnchor(text: string, anchor: WritingTextAnchor): boolean {
   return Number.isSafeInteger(anchor.start) && Number.isSafeInteger(anchor.end)
     && anchor.start >= 0 && anchor.end > anchor.start && anchor.end <= text.length
@@ -43,7 +52,7 @@ export function effectiveEditKey(anchor: WritingTextAnchor, replacement: string)
 }
 
 export function createRegistryCandidate(text: string, id: string, sentenceId: string, originalAnchor: WritingTextAnchor, hypotheses: readonly CorrectionHypothesis[]): RegistryCandidate {
-  if (!id || !sentenceId || !exactAnchor(text, originalAnchor) || !hypotheses.length) throw new Error("INVALID_CANDIDATE");
+  if (!id || !sentenceId || !exactAnchor(text, originalAnchor) || !hypotheses.length || hypotheses.length > 4) throw new Error("INVALID_CANDIDATE");
   const ids = new Set<string>();
   const copies = hypotheses.map(h => {
     if (!h.id || ids.has(h.id) || !exactAnchor(text, h.anchor) || h.replacement === h.anchor.quote
@@ -62,7 +71,7 @@ export function resolvePendingCandidate(candidate: RegistryCandidate, resolution
   if (resolution.kind === "unverified" && !candidate.hypotheses.some(h => h.id === resolution.hypothesisId)) throw new Error("UNKNOWN_HYPOTHESIS");
   if (resolution.kind === "legacy_outcome" && resolution.feedback && resolution.feedback.id !== candidate.id) throw new Error("MISMATCHED_FEEDBACK_ID");
   const snapshot = resolution.kind === "legacy_outcome"
-    ? { ...resolution, feedback: resolution.feedback ? structuredClone(resolution.feedback) : null }
+    ? { ...resolution, feedback: resolution.feedback ? freezeSnapshot(structuredClone(resolution.feedback)) : null }
     : { ...resolution };
   return Object.freeze({ ...candidate, resolution: Object.freeze(snapshot) });
 }
@@ -123,6 +132,9 @@ export function registerLegacyCandidates<T extends { item: { feedback: WritingFe
 
 export function commitLegacyOutcomes(registry: CandidateRegistry, feedback: readonly WritingFeedback[]): void {
   const byId = new Map(feedback.map(f => [f.id, f]));
+  if (byId.size !== feedback.length || feedback.some(f => f.kind === "language_error" && !registry.get(f.id))) {
+    throw new Error("INVALID_LEGACY_OUTCOME_IDENTITY");
+  }
   // Validate the complete batch before committing terminal transitions.
   for (const candidate of registry.values()) {
     const f = byId.get(candidate.id);
@@ -163,7 +175,7 @@ export function projectLegacyCandidates<T extends { item: { feedback: WritingFee
     if (!registered || !h || registered.resolution.kind !== "pending") throw new Error("INVALID_LEGACY_PROJECTION");
     return { ...candidate, item: { ...candidate.item, sentenceId: registered.sentenceId, feedback: {
       ...f, anchor: { ...h.anchor }, replacement: h.replacement, category: h.category,
-      explanationVi: h.explanationVi,
+      errorCode: h.errorCode, explanationVi: h.explanationVi,
     } } };
   });
 }

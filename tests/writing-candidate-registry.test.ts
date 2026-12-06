@@ -127,3 +127,23 @@ test("UWI03 phase 3 advisory budget never removes registry candidates", () => {
   assert.equal(registry.get("c1")?.hypotheses.length, 2);
   assert.ok(JSON.stringify(projectHypothesisContext(registry)).length <= 4000);
 });
+
+test("UWI03 phase 4 preserves classification diversity under hypothesis budget", () => {
+  const f = { id: "c1", revisionId: "r1", kind: "language_error" as const, status: "open" as const, severity: "minor" as const, category: "spelling" as const, anchor, replacement: "eating", explanationVi: "Original" };
+  const items = consolidateFeedback([...Array.from({length: 4}, (_, i) => ({feedback: {...f, id: `c${i}`, explanationVi: `Reason ${i}`}, sentenceId: "s1"})), {feedback: {...f, id: "grammar", category: "grammar" as const, explanationVi: "Verb form"}, sentenceId: "s1"}]);
+  assert.equal(items[0].feedback.id, "c0");
+  assert.equal(items[0].hypotheses?.length, 4);
+  assert.ok(items[0].hypotheses?.some(h => h.category === "grammar"));
+  assert.throws(() => createRegistryCandidate(text, "c1", "s1", anchor, Array.from({length: 5}, (_, i) => ({...a, id: `h${i}`}))), /INVALID_CANDIDATE/);
+});
+test("UWI03 phase 4 rejects duplicate and unknown outcome IDs before committing", () => {
+  const f = { id: "c1", revisionId: "r1", kind: "language_error" as const, status: "open" as const, severity: "minor" as const, category: "spelling" as const, anchor, replacement: "eating", explanationVi: "Original" };
+  const registry = registerLegacyCandidates(text, [{sentenceId: "s1", start: 0, end: text.length}], [{item: {feedback: f, sentenceId: "s1"}}]);
+  assert.throws(() => commitLegacyOutcomes(registry, [f, f]), /INVALID_LEGACY_OUTCOME_IDENTITY/);
+  assert.throws(() => commitLegacyOutcomes(registry, [{...f, id: "unknown"}]), /INVALID_LEGACY_OUTCOME_IDENTITY/);
+  assert.equal(registry.get("c1")?.resolution.kind, "pending");
+  commitLegacyOutcomes(registry, [f]);
+  const resolution = registry.get("c1")?.resolution;
+  assert.ok(resolution?.kind === "legacy_outcome" && Object.isFrozen(resolution.feedback?.anchor));
+  assert.deepEqual(readLegacyOutcomes(registry, ["c1"], []), [f]);
+});

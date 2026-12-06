@@ -524,9 +524,13 @@ export function consolidateFeedback(items: ValidatedFeedback[], sentences: Writi
     if (index === undefined) { seen.set(key, result.length); result.push(candidate); continue; }
     const previous = result[index];
     const alternatives = previous.hypotheses ?? [];
-    if (alternatives.length < 4 && !alternatives.some(other =>
-      other.category === h.category && other.errorCode === h.errorCode && other.explanationVi === h.explanationVi)) {
+    if (alternatives.some(other => other.category === h.category && other.errorCode === h.errorCode && other.explanationVi === h.explanationVi)) continue;
+    if (alternatives.length < 4) {
       result[index] = { ...previous, hypotheses: [...alternatives, h] };
+    } else if (!alternatives.some(other => other.category === h.category && other.errorCode === h.errorCode)) {
+      // Prefer classification diversity over repeated explanations, preserving the legacy representative.
+      const redundant = alternatives.map((other, i) => i > 0 && alternatives.slice(0, i).some(first => first.category === other.category && first.errorCode === other.errorCode) ? i : -1).reduce((last, i) => Math.max(last, i), -1);
+      if (redundant > 0) result[index] = { ...previous, hypotheses: alternatives.map((other, i) => i === redundant ? h : other) };
     }
   }
   return result;
