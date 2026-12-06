@@ -11,10 +11,19 @@ import { TextStyle, FontFamily } from "@tiptap/extension-text-style";
 import Highlight from "@tiptap/extension-highlight";
 import { TableKit } from "@tiptap/extension-table";
 import { Bold, Italic, Underline, Strikethrough, Heading1, Heading2, Heading3, AlignLeft, AlignCenter, AlignRight, List, ListOrdered, Link2, ImagePlus, Table2, Quote, Code, Undo2, Redo2, CodeXml, Eraser, Minus } from "lucide-react";
+import type { WritingFeedback } from "@/lib/writing/types";
+import { writingHighlightPlugin, writingHighlightPluginKey } from "@/lib/writing/editor-highlight";
 
-type Props = { value: string; onChange: (html: string) => void; ariaLabel?: string; readOnly?: boolean };
+type Props = {
+  value: string;
+  onChange: (html: string) => void;
+  ariaLabel?: string;
+  readOnly?: boolean;
+  sourceText?: string;
+  feedback?: WritingFeedback[];
+};
 
-export default function ActivityEditor({ value, onChange, ariaLabel, readOnly = false }: Props) {
+export default function ActivityEditor({ value, onChange, ariaLabel, readOnly = false, sourceText, feedback = [] }: Props) {
   const [htmlMode, setHtmlMode] = useState(false);
   const [source, setSource] = useState(value);
   const [, redraw] = useState(0);
@@ -30,6 +39,7 @@ export default function ActivityEditor({ value, onChange, ariaLabel, readOnly = 
       Highlight.configure({ multicolor: true }),
       TextAlign.configure({ types: ["heading", "paragraph"] }),
       TableKit.configure({ table: { resizable: true } }),
+      writingHighlightPlugin,
     ],
     content: value || "<p></p>",
     editorProps: {
@@ -47,6 +57,14 @@ export default function ActivityEditor({ value, onChange, ariaLabel, readOnly = 
   useEffect(() => {
     editor?.setEditable(!readOnly, false);
   }, [editor, readOnly]);
+
+  useEffect(() => {
+    if (!editor) return;
+    editor.view.dispatch(editor.state.tr.setMeta(writingHighlightPluginKey, {
+      sourceText: sourceText ?? "",
+      feedback,
+    }));
+  }, [editor, feedback, sourceText, value]);
 
   // Khi chọn một bài khác trong modal, cập nhật nội dung editor mà không tạo vòng lặp.
   useEffect(() => {

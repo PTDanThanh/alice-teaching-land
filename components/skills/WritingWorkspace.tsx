@@ -176,6 +176,8 @@ function WritingWorkspaceSession({ id }: { id: string }) {
               ariaLabel="Bài viết của bạn"
               readOnly={busy}
               value={contentHtml}
+              sourceText={text}
+              feedback={revision?.feedback ?? []}
               onChange={(html) => {
                 const nextText = htmlToText(html);
                 const textChanged = nextText !== text;
