@@ -116,7 +116,7 @@ export function registerLegacyCandidates<T extends { item: { feedback: WritingFe
   return registry;
 }
 
-export function projectLegacyOutcomes(registry: CandidateRegistry, feedback: readonly WritingFeedback[]): WritingFeedback[] {
+export function commitLegacyOutcomes(registry: CandidateRegistry, feedback: readonly WritingFeedback[]): void {
   const byId = new Map(feedback.map(f => [f.id, f]));
   // Validate the complete batch before committing terminal transitions.
   for (const candidate of registry.values()) {
@@ -127,11 +127,26 @@ export function projectLegacyOutcomes(registry: CandidateRegistry, feedback: rea
     const f = byId.get(candidate.id);
     registry.resolve(candidate.id, { kind: "legacy_outcome", feedback: f?.kind === "language_error" ? f : null });
   }
-  return feedback.map(f => {
-    const resolution = registry.get(f.id)?.resolution;
-    return resolution?.kind === "legacy_outcome" && resolution.feedback
-      ? structuredClone(resolution.feedback) : f;
+}
+
+// Read-only projection in caller-supplied order; omitted language candidates
+// cannot reappear through a stale input DTO.
+export function readLegacyOutcomes(registry: CandidateRegistry, order: readonly string[], other: readonly WritingFeedback[]): WritingFeedback[] {
+  const nonLanguage = new Map(other.filter(f => f.kind !== "language_error").map(f => [f.id, f]));
+  return order.flatMap<WritingFeedback>(id => {
+    const candidate = registry.get(id);
+    if (!candidate) {
+      const f = nonLanguage.get(id);
+      return f ? [f] : [];
+    }
+    if (candidate.resolution.kind !== "legacy_outcome") throw new Error("UNRESOLVED_LEGACY_OUTCOME");
+    return candidate.resolution.feedback ? [structuredClone(candidate.resolution.feedback)] : [];
   });
+}
+
+export function projectLegacyOutcomes(registry: CandidateRegistry, feedback: readonly WritingFeedback[]): WritingFeedback[] {
+  commitLegacyOutcomes(registry, feedback);
+  return readLegacyOutcomes(registry, feedback.map(f => f.id), feedback);
 }
 
 export function projectLegacyCandidates<T extends { item: { feedback: WritingFeedback; sentenceId: string | null } }>(registry: CandidateRegistry, candidates: readonly T[]): T[] {

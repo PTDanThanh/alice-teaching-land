@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { CandidateRegistry, createRegistryCandidate, effectiveEditKey, resolvePendingCandidate, registerLegacyCandidates, projectLegacyOutcomes } from "../lib/writing/pipeline/candidate-registry";
+import { CandidateRegistry, createRegistryCandidate, effectiveEditKey, resolvePendingCandidate, registerLegacyCandidates, projectLegacyOutcomes, commitLegacyOutcomes, readLegacyOutcomes } from "../lib/writing/pipeline/candidate-registry";
 const text = "I like eatted apples.";
 const anchor = { start: 7, end: 13, quote: "eatted" };
 const a = { id: "h1", origin: "detection" as const, anchor, replacement: "eating", category: "spelling" as const, explanationVi: "Spelling hypothesis" };
@@ -52,4 +52,16 @@ test("phase 2 legacy bridge rejects sentence mismatch and preserves unsafe DTO",
   const registry = registerLegacyCandidates(text, [{ sentenceId: "s1", start: 0, end: text.length }], input);
   const unsafe = { ...f, replacement: undefined, verificationStatus: "unsafe" as const };
   assert.deepEqual(projectLegacyOutcomes(registry, [unsafe]), [unsafe]);
+});
+
+test("phase 3 outcome projection is repeatable and cannot resurrect omitted candidates", () => {
+  const f = { id: "c1", revisionId: "r1", kind: "language_error" as const, status: "open" as const, severity: "minor" as const, category: "spelling" as const, anchor, replacement: "eating", explanationVi: "Original" };
+  const registry = registerLegacyCandidates(text, [{ sentenceId: "s1", start: 0, end: text.length }], [{ item: { feedback: f, sentenceId: "s1" } }, { item: { feedback: { ...f, id: "c2" }, sentenceId: "s1" } }]);
+  assert.throws(() => readLegacyOutcomes(registry, ["c1"], []), /UNRESOLVED_LEGACY_OUTCOME/);
+  commitLegacyOutcomes(registry, [f]);
+  const result = readLegacyOutcomes(registry, ["c2", "c1"], []);
+  assert.deepEqual(result, [f]);
+  result[0].explanationVi = "Changed projection";
+  assert.deepEqual(readLegacyOutcomes(registry, ["c1", "c2"], []), [f]);
+  assert.throws(() => commitLegacyOutcomes(registry, [f]), /INVALID_LEGACY_OUTCOME/);
 });

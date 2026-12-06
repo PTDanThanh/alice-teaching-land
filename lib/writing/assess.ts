@@ -23,7 +23,7 @@ import {
   type AssessmentSnapshot,
 } from "./pipeline/assessment-context";
 import { runDetectionStage } from "./pipeline/detection-stage";
-import { registerLegacyCandidates, projectLegacyCandidates, projectLegacyOutcomes } from "./pipeline/candidate-registry";
+import { registerLegacyCandidates, projectLegacyCandidates, commitLegacyOutcomes, readLegacyOutcomes } from "./pipeline/candidate-registry";
 import { runCandidateLifecycle } from "./pipeline/candidate-lifecycle";
 import { runVerificationStage } from "./pipeline/verification-stage";
 import { runRecoveryStage } from "./pipeline/recovery-stage";
@@ -138,7 +138,7 @@ export async function assessWriting(
     ]),
   );
 
-  let final: WritingFeedback[] = candidates.map(({ item, ...candidate }) => {
+  const fallbackFeedback = (): WritingFeedback[] => candidates.map(({ item }) => {
     const feedback = item.feedback;
     if (feedback.kind !== "language_error") return feedback;
     const scope = validateCorrectionScope(
@@ -157,6 +157,16 @@ export async function assessWriting(
         verificationStatus: "unsafe" as const,
       };
   });
+  let outcomesCommitted = false;
+  let nonLanguageOutcomes: WritingFeedback[] = [];
+  let outcomeOrder: string[] = [];
+  const commitOutcomes = (feedback: readonly WritingFeedback[]) => {
+    commitLegacyOutcomes(registry, feedback);
+    nonLanguageOutcomes = feedback.filter(f => f.kind !== "language_error");
+    outcomeOrder = feedback.map(f => f.id);
+    outcomesCommitted = true;
+  };
+  const readOutcomes = () => readLegacyOutcomes(registry, outcomeOrder, nonLanguageOutcomes);
   let counts: VerificationCounts = {
     confirmed: 0,
     revised: 0,
@@ -191,7 +201,7 @@ export async function assessWriting(
       );
       verificationProvider = verification.provider;
       verificationOutcome = "ok";
-      final = verification.result.feedback;
+      commitOutcomes(verification.result.feedback);
       counts = verification.result.counts;
       referenceDecisionCodeCounts =
         verification.result.referenceDecisionCodeCounts;
@@ -201,7 +211,7 @@ export async function assessWriting(
           context,
           verification.additional,
           candidates,
-          final,
+          readOutcomes(),
           lifecycle.consolidated.filter(({ feedback }) => feedback.kind === "prompt_requirement" && feedback.id !== context.wordLimitFeedback?.id).length,
         );
         recovered = recovery.recovered;
@@ -314,10 +324,11 @@ export async function assessWriting(
             ? error.name
             : "UNKNOWN_ERROR";
       verificationOutcome = errorCode;
+      if (!outcomesCommitted) commitOutcomes(fallbackFeedback());
       log("Verification Unavailable", {
         requestId: revisionId,
         errorCode,
-        retainedCount: final.length,
+        retainedCount: readOutcomes().length,
         verificationVerdictCounts: {
           confirmed: 0,
           revised: 0,
@@ -383,10 +394,11 @@ export async function assessWriting(
     }
   }
 
+  if (!outcomesCommitted) commitOutcomes(fallbackFeedback());
   const finalResult = buildFinalFeedback(
     context,
     lifecycle.consolidated,
-    projectLegacyOutcomes(registry, final),
+    readOutcomes(),
     recovered,
     lifecycle.traces,
     lifecycle.retrievalDiagnostics,
