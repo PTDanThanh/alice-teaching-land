@@ -8,12 +8,12 @@ import { normalizeErrorCode } from "./error-taxonomy";
 import type {
   WritingRuleInput,
   WritingRuleView,
-} from "./rule-types";
+} from "./types";
 import {
   ruleCategories,
   ruleLanguages,
   ruleLevels,
-} from "./rule-types";
+} from "./types";
 
 // ======================================================
 // 1. Types
@@ -79,6 +79,7 @@ export type WritingRuleReference = {
 type WritingRuleIssue = {
   requestId?: string;
   feedbackId?: string;
+  studentContext?: boolean;
   language: WritingRuleInput["language"];
   level: WritingRuleInput["level"];
   category: WritingRuleInput["category"];
@@ -719,6 +720,7 @@ async function searchMetadata(
 
             entryId: "$_id",
             version: 1,
+            ...(issue.studentContext ? { language: 1, category: 1, errorCode: 1, level: 1 } : {}),
 
             title: "$data.title",
             ruleVi: "$data.ruleVi",
@@ -738,11 +740,12 @@ async function searchMetadata(
       version,
       title,
       ruleVi,
-      examples,
+      examples, language, category, errorCode, level,
     }) => ({
       entryId,
       version,
       source: "metadata" as const,
+      ...(issue.studentContext ? { language, category, errorCode, level } : {}),
       title,
       ruleVi,
       examples,
@@ -769,12 +772,11 @@ async function searchVector(
 
   const query = [
     issue.language,
-    issue.category,
-    errorCode ?? "",
+    ...(issue.studentContext ? [] : [issue.category, errorCode ?? ""]),
     issue.quote ?? "",
     issue.sentence,
     issue.replacement ?? "",
-    issue.explanation ?? "",
+    ...(issue.studentContext ? [] : [issue.explanation ?? ""]),
   ].join("\n");
 
   const queryVector = await embed(query);
@@ -782,7 +784,7 @@ async function searchVector(
   const filter = {
     kind: "writing_rule",
     language: issue.language,
-    category: issue.category,
+    ...(issue.studentContext ? {} : { category: issue.category }),
 
     embeddingStatus: "ready",
 
@@ -842,6 +844,7 @@ async function searchVector(
             entryId: "$_id",
             version: 1,
             level: 1,
+            ...(issue.studentContext ? { language: 1, category: 1, errorCode: 1 } : {}),
 
             title: "$data.title",
             ruleVi: "$data.ruleVi",
@@ -867,6 +870,7 @@ async function searchVector(
     )
     .sort(
       (a, b) =>
+        (issue.studentContext ? b.score - a.score : 0) ||
         Number(b.level === issue.level) -
         Number(a.level === issue.level) ||
         b.score - a.score,
@@ -878,11 +882,12 @@ async function searchVector(
         version,
         title,
         ruleVi,
-        examples,
+        examples, language, category, errorCode, level, score,
       }) => ({
         entryId,
         version,
         source: "vector" as const,
+        ...(issue.studentContext ? { language, category, errorCode, level, score } : {}),
         title,
         ruleVi,
         examples,
@@ -2249,13 +2254,20 @@ export async function retrieveWritingKnowledgeContext(
     }).filter(x => x.relevant)
       .sort((a, b) => b.fusion - a.fusion || b.relevance - a.relevance || cefrDistance(a.rule.level!, query.level) - cefrDistance(b.rule.level!, query.level) || tie(a.rule, b.rule));
     const filteredCandidateCount = candidates.length - ranked.length;
+    const rankingPositionById = new Map(
+      ranked.map(({ rule }, index) => [rule.entryId, index + 1]),
+    );
+    const exclusionReasonById = new Map<string, string>();
     const rules: WritingRuleReference[] = [];
     let payloadChars = 2;
     const covered = new Set<string>();
     while (ranked.length && rules.length < budget.maxRules) {
       const index = rules.length ? ranked.findIndex(x => x.relevant && x.rule.focusIds?.some(id => !covered.has(id))) : 0;
       const { rule } = ranked.splice(Math.max(0, index), 1)[0];
-      if (rule.conceptKey && rules.some(r => r.conceptKey === rule.conceptKey && r.category === rule.category && r.errorCode === rule.errorCode && r.ruleVi === rule.ruleVi && r.level === rule.level && r.title === rule.title && JSON.stringify(r.examples) === JSON.stringify(rule.examples.slice(0, budget.maxExamplesPerRule)))) continue;
+      if (rule.conceptKey && rules.some(r => r.conceptKey === rule.conceptKey && r.category === rule.category && r.errorCode === rule.errorCode && r.ruleVi === rule.ruleVi && r.level === rule.level && r.title === rule.title && JSON.stringify(r.examples) === JSON.stringify(rule.examples.slice(0, budget.maxExamplesPerRule)))) {
+        exclusionReasonById.set(rule.entryId, "duplicate_concept");
+        continue;
+      }
       const examples = [...rule.examples].sort((a, b) => relevanceScore(
         { ...rule, title: "", ruleVi: "", errorCode: undefined, conceptKey: undefined, examples: [b] },
         terms,
@@ -2267,9 +2279,18 @@ export async function retrieveWritingKnowledgeContext(
       ));
       const item = { ...rule, examples: examples.slice(0, budget.maxExamplesPerRule) };
       const size = JSON.stringify([...rules, item]).length;
-      if (size > budget.maxPayloadChars || JSON.stringify([...rules, item].map(compactWritingRule)).length > Math.min(8000, budget.maxPayloadChars)) continue;
+      if (size > budget.maxPayloadChars || JSON.stringify([...rules, item].map(compactWritingRule)).length > Math.min(8000, budget.maxPayloadChars)) {
+        exclusionReasonById.set(rule.entryId, "payload_limit");
+        continue;
+      }
       rules.push(item); payloadChars = size;
       for (const id of item.focusIds ?? []) covered.add(id);
+    }
+    for (const rule of ranked) exclusionReasonById.set(rule.rule.entryId, "rule_limit");
+    for (const rule of candidates) {
+      if (!rankingPositionById.has(rule.entryId)) {
+        exclusionReasonById.set(rule.entryId, "insufficient_relevance");
+      }
     }
 
     if (process.env.NODE_ENV === "development") {
@@ -2293,6 +2314,18 @@ export async function retrieveWritingKnowledgeContext(
           vector: vectorRules.length,
         },
         deduplicatedCandidateCount: candidates.length,
+        ruleDecisions: candidates.map(rule => ({
+          entryId: rule.entryId,
+          version: rule.version,
+          category: rule.category ?? null,
+          errorCode: rule.errorCode ?? null,
+          sources: rule.sources ?? [],
+          vectorScore: rule.score ?? null,
+          channelRanks: rule.channelRanks ?? {},
+          rankingPosition: rankingPositionById.get(rule.entryId) ?? null,
+          payloadIncluded: rules.some(selected => selected.entryId === rule.entryId),
+          exclusionReason: exclusionReasonById.get(rule.entryId) ?? null,
+        })).slice(0, 100),
         sentenceCount: query.sentences?.length ?? 0,
         chunkCount: query.chunks?.length ?? 0,
         budgetExhaustedReason: budgetState.exhaustionReason,

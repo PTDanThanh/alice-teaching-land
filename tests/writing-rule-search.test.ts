@@ -966,7 +966,7 @@ test(
 function documentRule(
   entryId: string,
   overrides: Record<string, unknown> = {},
-) {
+): MockRuleResult & { approvedAt: Date } {
   return {
     entryId,
     version: 1,
@@ -985,7 +985,7 @@ function documentRule(
       },
     ],
     ...overrides,
-  };
+  } as MockRuleResult & { approvedAt: Date };
 }
 
 test(
@@ -2079,4 +2079,172 @@ test("KF04-P3 keeps retrieval resource budgets bounded", async () => {
   assert.ok(context.diagnostics.embeddingRequestCount <= 2);
   assert.ok(context.diagnostics.vectorQueryCount <= 2);
   assert.ok(context.diagnostics.durationMs <= 1_000);
+});
+
+test("KGV-02 pre-detection retrieval diagnostics are deterministic for contextual verb and spelling cases", async () => {
+  const originalNodeEnvDescriptor = Object.getOwnPropertyDescriptor(process.env, "NODE_ENV");
+  Object.defineProperty(process.env, "NODE_ENV", {
+    configurable: true,
+    enumerable: true,
+    value: "development",
+    writable: true,
+  });
+  process.env.WRITING_PRE_VECTOR_ENABLED = "true";
+  process.env.WRITING_EMBEDDING_URL = "https://embedding.example.test";
+  process.env.WRITING_EMBEDDING_MODEL = "gemini-embedding-001";
+  process.env.WRITING_EMBEDDING_PROFILE = "writing-v1";
+  process.env.WRITING_EMBEDDING_API_KEY = "test-key";
+  process.env.WRITING_EMBEDDING_DIMENSIONS = "3072";
+
+  const rules = [
+    documentRule("writing:en:auto-7c92c2e756cfe9c507b6b7f14c45663a5d461392e5bcc76e0b53db1b00898749", {
+      errorCode: "GRAM_VERB_FORM",
+      conceptKey: "gerund-or-infinitive-complement",
+      title: "Verb complements after preference verbs",
+      ruleVi: "After preference verbs, use a gerund or a to-infinitive according to context.",
+      examples: [{ incorrect: "I like eatted apples.", corrected: "I like eating apples." }],
+    }),
+    documentRule("writing:en:auto-2591e21237f1dd0c417f66eca544e45a98601a415264a01e04d1dd6f9505ab5c", {
+      errorCode: "GRAM_VERB_FORM",
+      conceptKey: "past-participle-after-have",
+      title: "Past participles after have",
+      ruleVi: "Use a past participle after have in perfect constructions.",
+      examples: [{ incorrect: "I have eatted apples.", corrected: "I have eaten apples." }],
+    }),
+    documentRule("writing:en:auto-cda46b3f796a2f5eea0f4e9a1d0df9415c066cb58e0d7cf734eeced9d99ca745", {
+      errorCode: "GRAM_TENSE",
+      conceptKey: "irregular-simple-past",
+      title: "Irregular simple past",
+      ruleVi: "Use the irregular past form for a completed event in the past.",
+      examples: [{ incorrect: "Yesterday, she forgetted homework.", corrected: "Yesterday, she forgot homework." }],
+    }),
+    documentRule("writing:en:kgv02-spelling-rule", {
+      category: "spelling",
+      errorCode: "SPELL_TYPO",
+      conceptKey: "spelling-typo",
+      title: "Common spelling typo",
+      ruleVi: "Correct a misspelled word without changing its grammatical form.",
+      examples: [{ incorrect: "homewrok", corrected: "homework" }],
+    }),
+  ];
+  const byId = new Map(rules.map(rule => [rule.entryId, rule]));
+  const scenarioRules = [
+    {
+      text: "I like eatted apples.",
+      keywordIds: [rules[0].entryId, rules[1].entryId],
+    },
+    {
+      text: "I have eatted apples.",
+      keywordIds: [rules[0].entryId, rules[1].entryId],
+    },
+    {
+      text: "Yesterday, she forgetted her homework.",
+      keywordIds: [rules[2].entryId],
+    },
+    {
+      text: "I like eating apples.",
+      keywordIds: [rules[0].entryId],
+    },
+    {
+      text: "I have eaten apples.",
+      keywordIds: [rules[1].entryId],
+    },
+    {
+      text: "I like eatted apples. Yesterday, she forgetted her homewrok.",
+      keywordIds: rules.map(rule => rule.entryId),
+    },
+  ];
+  const captured: Array<{ args: unknown[] }> = [];
+  mock.method(console, "info", (...args: unknown[]) => {
+    if (args[0] === "[Writing Pre-Retrieval] Summary") captured.push({ args });
+  });
+  mock.method(globalThis, "fetch", async () =>
+    Response.json({
+      data: [{ embedding: Array.from({ length: 3072 }, () => 0.01) }],
+    }),
+  );
+
+  try {
+    for (const scenario of scenarioRules) {
+      const channelRules = scenario.keywordIds.map(id => byId.get(id)!);
+      mockDatabase({
+        documentResults: rules,
+        keywordResults: channelRules,
+        vectorResults: rules.map(rule => ({ ...rule, score: 0.6 })),
+      });
+      const result = await retrieveWritingKnowledgeContext({
+        requestId: `kgv02-${captured.length}`,
+        language: "en",
+        level: "A1",
+        document: scenario.text,
+      });
+      assert.equal(result.diagnostics.embeddingRequestCount > 0, true);
+      assert.ok(result.diagnostics.candidateCountByChannel.metadata > 0);
+      assert.ok(result.diagnostics.candidateCountByChannel.keyword > 0);
+      assert.ok(result.diagnostics.candidateCountByChannel.vector > 0);
+      assert.ok(result.rules.every(rule => rule.language === "en"));
+    }
+
+    assert.equal(captured.length, scenarioRules.length);
+    for (const [index, entry] of captured.entries()) {
+      const summary = entry.args[1] as {
+        requestId: string;
+        ruleDecisions: Array<{
+          entryId: string;
+          category: string;
+          sources: string[];
+          payloadIncluded: boolean;
+          exclusionReason: string | null;
+        }>;
+      };
+      assert.equal(summary.requestId, `kgv02-${index}`);
+      assert.ok(summary.ruleDecisions.every(rule =>
+        ["grammar", "spelling"].includes(rule.category)
+        && rule.sources.length > 0
+        && (rule.payloadIncluded || rule.exclusionReason !== null),
+      ));
+    }
+  } finally {
+    if (originalNodeEnvDescriptor) Object.defineProperty(process.env, "NODE_ENV", originalNodeEnvDescriptor);
+    else Reflect.deleteProperty(process.env, "NODE_ENV");
+  }
+});
+
+test("KGV-02 targeted retrieval filters grammar rules when detector category is spelling", async () => {
+  setEmbeddingEnvironment();
+  const database = mockDatabase();
+  mockEmbeddingSuccess();
+
+  for (const errorCode of ["SPELL_TYPO", "SPELL_OTHER"]) {
+    await retrieveWritingReferences(makeIssue({
+      category: "spelling",
+      errorCode,
+      quote: "eatted",
+      sentence: "I like eatted apples.",
+    }));
+  }
+
+  assert.equal(database.metadataPipelines.length, 2);
+  assert.equal(database.vectorPipelines.length, 2);
+  for (const pipeline of [...database.metadataPipelines, ...database.vectorPipelines]) {
+    const match = pipeline.find(stage => "$match" in stage)?.$match as Record<string, unknown> | undefined;
+    const vectorStage = pipeline.find(stage => "$vectorSearch" in stage)?.$vectorSearch as Record<string, unknown> | undefined;
+    const categoryFilter = vectorStage
+      ? (vectorStage.filter as Record<string, unknown>).category
+      : match?.category;
+    assert.equal(categoryFilter, "spelling");
+  }
+});
+
+test("KGV04 student vector retrieval does not hard-lock detector category", async () => {
+  setEmbeddingEnvironment();
+  const database = mockDatabase({ vectorResults: [makeRule("writing:en:cross", { language: "en", category: "grammar", errorCode: "GRAM_VERB_FORM", score: 0.9 })] });
+  mockEmbeddingSuccess();
+  const refs = await retrieveWritingReferences(makeIssue({ studentContext: true, category: "spelling", errorCode: "SPELL_TYPO", sentence: "I like eatted apples.", quote: "eatted" }));
+  const stage = database.vectorPipelines[0].find(stage => "$vectorSearch" in stage)?.$vectorSearch as { filter: Record<string, unknown> };
+  assert.equal(stage.filter.category, undefined);
+  assert.equal(stage.filter.language, "en");
+  assert.equal(refs[0].category, "grammar");
+  assert.equal(refs[0].errorCode, "GRAM_VERB_FORM");
+  assert.equal(refs[0].score, 0.9);
 });
