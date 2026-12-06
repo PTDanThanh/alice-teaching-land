@@ -94,7 +94,7 @@ export class CandidateRegistry {
 // Phase 2 compatibility boundary. Style and assignment DTOs remain outside
 // the language candidate registry. The legacy verifier remains authoritative
 // for linguistic decisions until UWI-04/05.
-export function registerLegacyCandidates<T extends { item: { feedback: WritingFeedback; sentenceId: string | null } }>(
+export function registerLegacyCandidates<T extends { item: { feedback: WritingFeedback; sentenceId: string | null; hypotheses?: readonly CorrectionHypothesis[] } }>(
   text: string,
   sentences: readonly { sentenceId: string; start: number; end: number }[],
   candidates: readonly T[],
@@ -107,11 +107,16 @@ export function registerLegacyCandidates<T extends { item: { feedback: WritingFe
     if (!sentence || !f.anchor || f.replacement === undefined || f.anchor.start < sentence.start || f.anchor.end > sentence.end) {
       throw new Error("INVALID_LEGACY_CANDIDATE");
     }
-    registry.register(f.id, sentence.sentenceId, f.anchor, [{
+    const hypotheses = item.hypotheses ?? [{
       id: `${f.id}:detection`, origin: "detection", anchor: f.anchor,
       replacement: f.replacement, category: f.category, errorCode: f.errorCode,
       explanationVi: f.explanationVi,
-    }]);
+    }];
+    if (hypotheses.some(h => h.anchor.start < sentence.start || h.anchor.end > sentence.end ||
+      effectiveEditKey(h.anchor, h.replacement) !== effectiveEditKey(f.anchor!, f.replacement!))) {
+      throw new Error("INVALID_LEGACY_HYPOTHESIS");
+    }
+    registry.register(f.id, sentence.sentenceId, f.anchor, hypotheses);
   }
   return registry;
 }

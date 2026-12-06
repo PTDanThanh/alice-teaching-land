@@ -65,3 +65,20 @@ test("phase 3 outcome projection is repeatable and cannot resurrect omitted cand
   assert.deepEqual(readLegacyOutcomes(registry, ["c1", "c2"], []), [f]);
   assert.throws(() => commitLegacyOutcomes(registry, [f]), /INVALID_LEGACY_OUTCOME/);
 });
+
+import { consolidateFeedback } from "../lib/writing/feedback-processing";
+test("UWI03 preserves competing classifications through consolidation and registry", () => {
+  const f = { id: "c1", revisionId: "r1", kind: "language_error" as const, status: "open" as const, severity: "minor" as const, category: "grammar" as const, anchor, replacement: "eating", explanationVi: "Grammar" };
+  const g = { ...f, id: "c2", category: "spelling" as const, explanationVi: "Spelling" };
+  const items = consolidateFeedback([{ feedback: f, sentenceId: "s1" }, { feedback: g, sentenceId: "s1" }]);
+  assert.equal(items.length, 1);
+  assert.equal(items[0].feedback.id, "c1");
+  const registry = registerLegacyCandidates(text, [{ sentenceId: "s1", start: 0, end: text.length }], items.map(item => ({ item })));
+  assert.deepEqual(registry.get("c1")?.hypotheses.map(h => h.category), ["grammar", "spelling"]);
+});
+test("UWI03 keeps distinct replacement edits separate and bounds duplicate hypotheses", () => {
+  const f = { id: "c1", revisionId: "r1", kind: "language_error" as const, status: "open" as const, severity: "minor" as const, category: "grammar" as const, anchor, replacement: "eating", explanationVi: "Grammar" };
+  const items = consolidateFeedback([...Array.from({length: 8}, (_, i) => ({ feedback: { ...f, id: `c${i}`, explanationVi: `Reason ${i}` }, sentenceId: "s1" })), { feedback: { ...f, id: "alternative", replacement: "to eat" }, sentenceId: "s1" }]);
+  assert.equal(items.length, 2);
+  assert.equal(items[0].hypotheses?.length, 4);
+});

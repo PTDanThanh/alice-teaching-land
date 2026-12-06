@@ -1,3 +1,4 @@
+import { effectiveEditKey, type CorrectionHypothesis } from "./pipeline/candidate-registry";
 import { randomUUID } from "node:crypto";
 import { normalizeErrorCode } from "./error-taxonomy";
 import type { WritingTextAnchor, WritingFeedback, WritingPromptSnapshot } from "./types";
@@ -295,6 +296,7 @@ export function normalizeFeedback(
 export type ValidatedFeedback = {
   feedback: WritingFeedback;
   sentenceId: string | null;
+  hypotheses?: readonly CorrectionHypothesis[];
 };
 
 export type ValidationResult =
@@ -493,10 +495,11 @@ function narrow(item: LanguageError, sentence?: WritingSentence): LanguageError 
   return { ...item, anchor: { start: anchor.start + start, end: anchor.start + end, quote }, replacement: corrected };
 }
 
-function preference(item: LanguageError) {
-  // A spelling diagnosis wins over a competing grammar diagnosis for the same edit.
-  // This is a tie-break, not a general-purpose linguistic classifier.
-  return (item.category === "spelling" ? 4 : 0) + (item.errorCode ? 2 : 0);
+// The first validated finding is a transitional projection, not a linguistic winner.
+function hypothesis(item: LanguageError): CorrectionHypothesis {
+  return { id: `${item.id}:detection`, origin: "detection", anchor: item.anchor!,
+    replacement: item.replacement!, category: item.category, errorCode: item.errorCode,
+    explanationVi: item.explanationVi };
 }
 
 export function consolidateFeedback(items: ValidatedFeedback[], sentences: WritingSentence[] = []): ValidatedFeedback[] {
@@ -514,13 +517,17 @@ export function consolidateFeedback(items: ValidatedFeedback[], sentences: Writi
     const feedback = narrow(item.feedback, sentences.find((sentence) => sentence.sentenceId === item.sentenceId));
     const { anchor, replacement } = feedback;
     if (!anchor || replacement === undefined) { result.push(item); continue; }
-    const change = edit(anchor.quote, replacement);
-    const key = JSON.stringify([anchor.start + change.prefix, anchor.end - change.suffix, change.replacement]);
+    const key = JSON.stringify([item.sentenceId, effectiveEditKey(anchor, replacement)]);
     const index = seen.get(key);
-    const candidate = { ...item, feedback };
+    const h = hypothesis(feedback);
+    const candidate = { ...item, feedback, hypotheses: [h] };
     if (index === undefined) { seen.set(key, result.length); result.push(candidate); continue; }
-    const previous = result[index].feedback;
-    if (previous.kind === "language_error" && preference(feedback) > preference(previous)) result[index] = candidate;
+    const previous = result[index];
+    const alternatives = previous.hypotheses ?? [];
+    if (alternatives.length < 4 && !alternatives.some(other =>
+      other.category === h.category && other.errorCode === h.errorCode && other.explanationVi === h.explanationVi)) {
+      result[index] = { ...previous, hypotheses: [...alternatives, h] };
+    }
   }
   return result;
 }
