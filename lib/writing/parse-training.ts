@@ -1,5 +1,5 @@
 import { WRITING_LEVELS, type WritingLanguage } from "./types";
-import type { ImportedNote, ImportedTopic } from "./import-types";
+import type { ImportedNote, ImportedTopic } from "./types";
 
 export class WritingInputError extends Error {}
 

@@ -2,7 +2,7 @@ import "server-only";
 import { createHash, randomUUID } from "node:crypto";
 import mongoose from "mongoose";
 import connectToDatabase from "@/lib/mongodb";
-import type { ImportedTopic } from "./import-types";
+import type { ImportedTopic } from "./types";
 import { indexWritingRule } from "./rule-store";
 import { ingestNote } from "./ingestion";
 type Outcome = Awaited<ReturnType<typeof ingestNote>>;

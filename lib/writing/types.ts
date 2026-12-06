@@ -93,3 +93,63 @@ export type WritingCoachMessage = {
   createdAt: string;
   references?: WritingReference[];
 };
+
+// Knowledge rule contracts
+export const ruleLanguages = WRITING_LANGUAGES;
+export const ruleLevels = WRITING_LEVELS;
+export const ruleCategories = ["grammar", "spelling", "sentence_structure", "vocabulary", "style"] as const;
+
+export type WritingRuleInput = {
+  id: string;
+  language: typeof ruleLanguages[number];
+  level: typeof ruleLevels[number];
+  category: typeof ruleCategories[number];
+  errorCode?: string;
+  conceptKey?: string;
+  title: string;
+  ruleVi: string;
+  incorrect: string;
+  corrected: string;
+};
+
+export type WritingRuleView = WritingRuleInput & { version: number; searchable: boolean, updatedAt?: string };
+
+// Document import contracts
+export type ImportedNote = {
+  index: number;
+  kind: "error" | "suggestion" | "strength";
+  category: WritingRuleInput["category"] | "expression";
+  original: string;
+  corrected?: string;
+  explanation: string;
+};
+
+export type ImportedTopic = {
+  title: string;
+  language: WritingLanguage;
+  level: WritingLevel;
+  instructions: string;
+  original: string;
+  annotated: string;
+  sample: string;
+  rubricNotes: string[];
+  notes: ImportedNote[];
+};
+
+export type AdminWritingTopic = {
+  id: string;
+  title: string;
+  instructions: string;
+  sample: string;
+  language: WritingLanguage;
+  level: WritingLevel;
+  status: "draft" | "published";
+  version: number;
+  readers: number;
+  submissions: number;
+  training?: ImportedTopic;
+};
+
+export function importedRuleId(language: WritingLanguage, topicId: string, index: number) {
+  return `writing:${language}:import-${topicId}-${index}`;
+}

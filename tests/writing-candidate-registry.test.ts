@@ -1,0 +1,55 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { CandidateRegistry, createRegistryCandidate, effectiveEditKey, resolvePendingCandidate, registerLegacyCandidates, projectLegacyOutcomes } from "../lib/writing/pipeline/candidate-registry";
+const text = "I like eatted apples.";
+const anchor = { start: 7, end: 13, quote: "eatted" };
+const a = { id: "h1", origin: "detection" as const, anchor, replacement: "eating", category: "spelling" as const, explanationVi: "Spelling hypothesis" };
+const b = { ...a, id: "h2", anchor: { start: 2, end: 13, quote: "like eatted" }, replacement: "like eating", category: "grammar" as const };
+test("effective edit identity ignores unchanged context but not replacement or position", () => {
+  assert.equal(effectiveEditKey(a.anchor, a.replacement), effectiveEditKey(b.anchor, b.replacement));
+  assert.notEqual(effectiveEditKey(anchor, "eating"), effectiveEditKey(anchor, "to eat"));
+  assert.notEqual(effectiveEditKey(anchor, "eating"), effectiveEditKey({ ...anchor, start: 20, end: 26 }, "eating"));
+});
+test("candidate preserves competing hypotheses and immutable source anchors", () => {
+  const candidate = createRegistryCandidate(text, "c1", "s1", anchor, [a, b, { ...a, id: "h3", replacement: "to eat" }]);
+  assert.equal(candidate.hypotheses.length, 3);
+  assert.equal(candidate.resolution.kind, "pending");
+  assert.ok(Object.isFrozen(candidate.hypotheses[0].anchor));
+  assert.throws(() => createRegistryCandidate(text, "c1", "s1", anchor, [a, a]), /INVALID_HYPOTHESIS/);
+  assert.throws(() => createRegistryCandidate(text, "c1", "s1", { ...anchor, quote: "wrong" }, [a]), /INVALID_CANDIDATE/);
+});
+test("resolution selects only an existing hypothesis and cannot overwrite terminal state", () => {
+  const candidate = createRegistryCandidate(text, "c1", "s1", anchor, [a,b]);
+  assert.throws(() => resolvePendingCandidate(candidate, { kind: "unverified", hypothesisId: "missing", reason: "secondary" }), /UNKNOWN_HYPOTHESIS/);
+  const resolved = resolvePendingCandidate(candidate, { kind: "unverified", hypothesisId: "h2", reason: "provider_unavailable" });
+  assert.equal(candidate.resolution.kind, "pending");
+  assert.equal(resolved.resolution.kind, "unverified");
+  assert.throws(() => resolvePendingCandidate(resolved, { kind: "unresolved", reason: "incorrect_correction" }), /INVALID_TRANSITION/);
+});
+test("registry owns unique identities and commits only valid transitions", () => {
+  const registry = new CandidateRegistry(text);
+  registry.register("c1", "s1", anchor, [a,b]);
+  assert.throws(() => registry.register("c1", "s1", anchor, [a]), /DUPLICATE_CANDIDATE/);
+  assert.throws(() => registry.register("c2", "s1", anchor, [a]), /DUPLICATE_HYPOTHESIS/);
+  assert.equal(registry.values().length, 1);
+  registry.resolve("c1", { kind: "unresolved", reason: "incorrect_correction" });
+  assert.equal(registry.get("c1")?.resolution.kind, "unresolved");
+});
+
+
+test("phase 2 legacy bridge preserves revised DTO and records omitted candidates", () => {
+  const f = { id: "c1", revisionId: "r1", kind: "language_error" as const, status: "open" as const, severity: "minor" as const, category: "spelling" as const, anchor, replacement: "eating", explanationVi: "Original" };
+  const registry = registerLegacyCandidates(text, [{ sentenceId: "s1", start: 0, end: text.length }], [{ item: { feedback: f, sentenceId: "s1" } }, { item: { feedback: { ...f, id: "c2" }, sentenceId: "s1" } }]);
+  const revised = { ...f, category: "grammar" as const, verificationStatus: "verified" as const, explanationVi: "Revised" };
+  assert.deepEqual(projectLegacyOutcomes(registry, [revised]), [revised]);
+  assert.deepEqual(registry.get("c2")?.resolution, { kind: "legacy_outcome", feedback: null });
+  assert.equal(registry.get("c1")?.hypotheses[0].category, "spelling");
+});
+test("phase 2 legacy bridge rejects sentence mismatch and preserves unsafe DTO", () => {
+  const f = { id: "c1", revisionId: "r1", kind: "language_error" as const, status: "open" as const, severity: "minor" as const, category: "spelling" as const, anchor, replacement: "eating", explanationVi: "Original" };
+  const input = [{ item: { feedback: f, sentenceId: "s1" } }];
+  assert.throws(() => registerLegacyCandidates(text, [{ sentenceId: "s1", start: 0, end: 5 }], input), /INVALID_LEGACY_CANDIDATE/);
+  const registry = registerLegacyCandidates(text, [{ sentenceId: "s1", start: 0, end: text.length }], input);
+  const unsafe = { ...f, replacement: undefined, verificationStatus: "unsafe" as const };
+  assert.deepEqual(projectLegacyOutcomes(registry, [unsafe]), [unsafe]);
+});

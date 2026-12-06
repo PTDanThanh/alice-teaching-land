@@ -4,8 +4,8 @@ import { generateJSON } from "@/lib/ai/provider";
 import { taxonomy, validErrorCode } from "./error-taxonomy";
 import { approveWritingRule, findApprovedWritingRules, WritingRuleConflict } from "./rule-search";
 import { indexWritingRule } from "./rule-store";
-import type { ImportedTopic } from "./import-types";
-import type { WritingRuleInput } from "./rule-types";
+import type { ImportedTopic } from "./types";
+import type { WritingRuleInput } from "./types";
 
 function object(raw: unknown): Record<string, unknown> {
  if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw new Error("WRITING_INVALID_KNOWLEDGE");

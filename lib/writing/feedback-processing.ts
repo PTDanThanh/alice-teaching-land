@@ -1,5 +1,6 @@
+import { randomUUID } from "node:crypto";
 import { normalizeErrorCode } from "./error-taxonomy";
-import type { WritingTextAnchor } from "./types";
+import type { WritingTextAnchor, WritingFeedback, WritingPromptSnapshot } from "./types";
 import type { WritingSentence } from "./preprocess";
 
 export type FeedbackRejectionCode =
@@ -289,4 +290,237 @@ export function normalizeFeedback(
       warnings,
     },
   };
+}
+
+export type ValidatedFeedback = {
+  feedback: WritingFeedback;
+  sentenceId: string | null;
+};
+
+export type ValidationResult =
+  | { value: ValidatedFeedback; rejectionCode?: never; rejectionField?: never }
+  | { value?: never; rejectionCode: FeedbackRejectionCode; rejectionField?: string };
+
+function isSeverity(value: unknown): value is "minor" | "major" {
+  return value === "minor" || value === "major";
+}
+
+export function validateNormalizedFeedback(
+  normalized: NormalizedFeedback,
+  text: string,
+  prompt: Omit<WritingPromptSnapshot, "promptId">,
+  revisionId: string,
+  feedbackId = randomUUID(),
+): ValidationResult {
+  const item = normalized.value;
+
+  if (
+    typeof item.explanationVi !== "string" ||
+    !item.explanationVi.trim()
+  ) {
+    return {
+      rejectionCode: "MISSING_EXPLANATION",
+      rejectionField: "explanationVi",
+    };
+  }
+
+  if (item.explanationVi.length > 1500) {
+    return {
+      rejectionCode: "FIELD_TOO_LONG",
+      rejectionField: "explanationVi",
+    };
+  }
+
+  const base = {
+    id: feedbackId,
+    revisionId,
+    status: "open" as const,
+    explanationVi: item.explanationVi.trim(),
+  };
+
+  if (item.kind === "prompt_requirement") {
+    const criterion = prompt.criteria.find(({ id }) => id === item.criterionId);
+    if (!criterion) return { rejectionCode: "INVALID_CRITERION", rejectionField: "criterionId" };
+    if (typeof item.suggestionVi !== "string" || !item.suggestionVi) {
+      return { rejectionCode: "MISSING_SUGGESTION", rejectionField: "suggestionVi" };
+    }
+    if (!isSeverity(item.severity)) return { rejectionCode: "INVALID_SEVERITY", rejectionField: "severity" };
+    return {
+      value: {
+        feedback: {
+          ...base,
+          kind: "prompt_requirement",
+          criterionId: criterion.id,
+          severity: item.severity,
+          suggestionVi: item.suggestionVi,
+        },
+        sentenceId: null,
+      },
+    };
+  }
+
+  const anchor = normalized.anchor;
+
+  if (
+    !anchor ||
+    !Number.isSafeInteger(anchor.start) ||
+    !Number.isSafeInteger(anchor.end) ||
+    anchor.start < 0 ||
+    anchor.end > text.length ||
+    anchor.start >= anchor.end ||
+    typeof anchor.quote !== "string" ||
+    anchor.quote.length === 0 ||
+    text.slice(anchor.start, anchor.end) !== anchor.quote
+  ) {
+    return {
+      rejectionCode: "QUOTE_NOT_FOUND",
+    };
+  }
+
+  if ((typeof item.contextBefore === "string" && !text.slice(0, anchor.start).endsWith(item.contextBefore)) ||
+      (typeof item.contextAfter === "string" && !text.slice(anchor.end).startsWith(item.contextAfter))) {
+    return { rejectionCode: "ANCHOR_CONTEXT_MISMATCH", rejectionField: "occurrence" };
+  }
+
+  if (item.kind === "language_error") {
+    if (!["grammar", "spelling", "sentence_structure", "vocabulary"].includes(String(item.category))) {
+      return { rejectionCode: "INVALID_CATEGORY", rejectionField: "category" };
+    }
+    if (
+      typeof item.replacement !== "string" ||
+      item.replacement === anchor.quote
+    ) {
+      return {
+        rejectionCode: "INVALID_REPLACEMENT",
+        rejectionField: "replacement",
+      };
+    }
+
+    if (item.replacement.length > 600) {
+      return {
+        rejectionCode: "FIELD_TOO_LONG",
+        rejectionField: "replacement",
+      };
+    }
+    if (!isSeverity(item.severity)) return { rejectionCode: "INVALID_SEVERITY", rejectionField: "severity" };
+    const category = item.category as Extract<
+      WritingFeedback,
+      { kind: "language_error" }
+    >["category"];
+
+    const errorCode = normalizeErrorCode(
+      category,
+      item.errorCode,
+    );
+    return {
+      value: {
+        feedback: {
+          ...base,
+          kind: "language_error",
+          category,
+          severity: item.severity,
+          anchor,
+          replacement: item.replacement,
+          ...(errorCode ? { errorCode } : {}),
+        },
+        sentenceId: normalized.sentenceId,
+      },
+    };
+  }
+
+  if (item.kind === "style_suggestion" && typeof item.suggestionVi === "string" && item.suggestionVi) {
+    return {
+      value: {
+        feedback: {
+          ...base,
+          kind: "style_suggestion",
+          suggestionVi: item.suggestionVi,
+          anchor,
+          ...(typeof item.replacement === "string" ? { replacement: item.replacement } : {}),
+        },
+        sentenceId: normalized.sentenceId,
+      },
+    };
+  }
+  return { rejectionCode: "MISSING_SUGGESTION" };
+}
+
+type LanguageError = Extract<WritingFeedback, { kind: "language_error" }>;
+
+// Compare actual edits, not category or the surrounding unchanged context.
+function edit(quote: string, replacement: string) {
+  let prefix = 0;
+  while (prefix < quote.length && prefix < replacement.length && quote[prefix] === replacement[prefix]) prefix++;
+  let suffix = 0;
+  while (suffix < quote.length - prefix && suffix < replacement.length - prefix &&
+    quote[quote.length - 1 - suffix] === replacement[replacement.length - 1 - suffix]) suffix++;
+  return { prefix, suffix, replacement: replacement.slice(prefix, replacement.length - suffix) };
+}
+
+function narrow(item: LanguageError, sentence?: WritingSentence): LanguageError {
+  const { anchor } = item;
+  let replacement = item.replacement;
+  // A missing terminal period in a full-sentence grammar/spelling correction
+  // is treated as incidental only when another edit is present.
+  if (anchor && replacement && sentence && anchor.start === sentence.start && anchor.end === sentence.end &&
+      (item.category === "grammar" || item.category === "spelling") &&
+      anchor.quote.endsWith(".") && !/[.!?…]$/u.test(replacement) &&
+      anchor.quote !== replacement + ".") {
+    replacement += ".";
+    item = { ...item, replacement };
+  }
+  if (!anchor || replacement === undefined || !/[.!?]$/u.test(anchor.quote)) return item;
+  // Strip only identical context at whitespace boundaries. Preserve whole words,
+  // punctuation, and the exact effect of the proposed replacement.
+  let start = 0;
+  let end = anchor.quote.length;
+  let replacementEnd = replacement.length;
+  const change = edit(anchor.quote, replacement);
+  for (let i = 0; i < change.prefix; i++) {
+    if (/\s/u.test(anchor.quote[i])) start = i + 1;
+  }
+  for (let i = 0; i < change.suffix; i++) {
+    if (/\s/u.test(anchor.quote[anchor.quote.length - 1 - i])) {
+      end = anchor.quote.length - 1 - i;
+      replacementEnd = replacement.length - 1 - i;
+    }
+  }
+  if (end <= start || replacementEnd < start) return item;
+  const quote = anchor.quote.slice(start, end);
+  const corrected = replacement.slice(start, replacementEnd);
+  if (!quote || quote === corrected || /^\s|\s$/u.test(quote)) return item;
+  if (anchor.quote.slice(0, start) + corrected + anchor.quote.slice(end) !== replacement) return item;
+  return { ...item, anchor: { start: anchor.start + start, end: anchor.start + end, quote }, replacement: corrected };
+}
+
+function preference(item: LanguageError) {
+  // A spelling diagnosis wins over a competing grammar diagnosis for the same edit.
+  // This is a tie-break, not a general-purpose linguistic classifier.
+  return (item.category === "spelling" ? 4 : 0) + (item.errorCode ? 2 : 0);
+}
+
+export function consolidateFeedback(items: ValidatedFeedback[], sentences: WritingSentence[] = []): ValidatedFeedback[] {
+  const result: ValidatedFeedback[] = [];
+  const seen = new Map<string, number>();
+  for (const item of items) {
+    if (item.feedback.kind !== "language_error") {
+      const feedback = item.feedback;
+      const key = feedback.kind === "prompt_requirement"
+        ? JSON.stringify([feedback.kind, feedback.criterionId])
+        : JSON.stringify([feedback.kind, feedback.anchor?.start, feedback.anchor?.end, feedback.replacement ?? null]);
+      if (!seen.has(key)) { seen.set(key, result.length); result.push(item); }
+      continue;
+    }
+    const feedback = narrow(item.feedback, sentences.find((sentence) => sentence.sentenceId === item.sentenceId));
+    const { anchor, replacement } = feedback;
+    if (!anchor || replacement === undefined) { result.push(item); continue; }
+    const change = edit(anchor.quote, replacement);
+    const key = JSON.stringify([anchor.start + change.prefix, anchor.end - change.suffix, change.replacement]);
+    const index = seen.get(key);
+    const candidate = { ...item, feedback };
+    if (index === undefined) { seen.set(key, result.length); result.push(candidate); continue; }
+    const previous = result[index].feedback;
+    if (previous.kind === "language_error" && preference(feedback) > preference(previous)) result[index] = candidate;
+  }
+  return result;
 }
