@@ -82,3 +82,29 @@ test("UWI03 keeps distinct replacement edits separate and bounds duplicate hypot
   assert.equal(items.length, 2);
   assert.equal(items[0].hypotheses?.length, 4);
 });
+
+import { planCompetingReplacements } from "../lib/writing/pipeline/candidate-registry";
+test("UWI03 phase 2 bounds replacement groups without discarding overflow", () => {
+  const registry = new CandidateRegistry(text);
+  for (const [i, replacement] of ["eating", "to eat", "eaten", "eat"].entries()) {
+    registry.register(`c${i}`, "s1", anchor, [{ ...a, id: `h${i}`, replacement }]);
+  }
+  const plan = planCompetingReplacements(registry.values());
+  assert.equal(plan.groups.length, 1);
+  assert.deepEqual(plan.groups[0].candidateIds, ["c0", "c1", "c2"]);
+  assert.deepEqual(plan.groups[0].overflowCandidateIds, ["c3"]);
+  assert.equal(registry.values().length, 4);
+  assert.equal(plan.conflicts.length, 0);
+  assert.ok(Object.isFrozen(plan.groups[0].candidateIds));
+});
+test("UWI03 phase 2 distinguishes overlap from alternatives and preserves independent edits", () => {
+  const registry = new CandidateRegistry(text);
+  registry.register("c1", "s1", anchor, [a]);
+  registry.register("c2", "s1", b.anchor, [{ ...b, replacement: "love eating" }]);
+  const independent = { start: 14, end: 20, quote: "apples" };
+  registry.register("c3", "s1", independent, [{ ...a, id: "h3", anchor: independent, replacement: "fruit" }]);
+  const plan = planCompetingReplacements(registry.values());
+  assert.equal(plan.groups.length, 0);
+  assert.deepEqual(plan.conflicts, [{ leftId: "c1", rightId: "c2" }]);
+  assert.equal(registry.values().length, 3);
+});

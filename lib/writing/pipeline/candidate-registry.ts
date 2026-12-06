@@ -167,3 +167,45 @@ export function projectLegacyCandidates<T extends { item: { feedback: WritingFee
     } } };
   });
 }
+
+export const MAX_COMPETING_REPLACEMENTS = 3;
+export type ReplacementGroup = Readonly<{
+  id: string;
+  candidateIds: readonly string[];
+  overflowCandidateIds: readonly string[];
+}>;
+export type CandidateConflict = Readonly<{ leftId: string; rightId: string }>;
+
+// Exact original anchor + sentence is a conservative alternative-location key.
+// Different overlapping anchors are conflicts, not evidence of the same error.
+// Keep overflow in the registry: the projection budget is not a rejection.
+export function planCompetingReplacements(candidates: readonly RegistryCandidate[]): Readonly<{
+  groups: readonly ReplacementGroup[];
+  conflicts: readonly CandidateConflict[];
+}> {
+  const locations = new Map<string, RegistryCandidate[]>();
+  for (const candidate of candidates) {
+    const { start, end, quote } = candidate.originalAnchor;
+    const key = JSON.stringify([candidate.sentenceId, start, end, quote]);
+    const members = locations.get(key) ?? [];
+    members.push(candidate);
+    locations.set(key, members);
+  }
+  const groups: ReplacementGroup[] = [];
+  for (const [id, members] of locations) {
+    const edits = new Set(members.map(c => effectiveEditKey(c.hypotheses[0].anchor, c.hypotheses[0].replacement)));
+    if (edits.size < 2) continue;
+    groups.push(Object.freeze({ id, candidateIds: Object.freeze(members.slice(0, MAX_COMPETING_REPLACEMENTS).map(c => c.id)),
+      overflowCandidateIds: Object.freeze(members.slice(MAX_COMPETING_REPLACEMENTS).map(c => c.id)) }));
+  }
+  const conflicts: CandidateConflict[] = [];
+  for (let i = 0; i < candidates.length; i++) {
+    for (let j = i + 1; j < candidates.length; j++) {
+      const a = candidates[i], b = candidates[j];
+      const x = a.originalAnchor, y = b.originalAnchor;
+      if (x.start === y.start && x.end === y.end && a.sentenceId === b.sentenceId) continue;
+      if (x.start < y.end && y.start < x.end) conflicts.push(Object.freeze({ leftId: a.id, rightId: b.id }));
+    }
+  }
+  return Object.freeze({ groups: Object.freeze(groups), conflicts: Object.freeze(conflicts) });
+}

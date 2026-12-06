@@ -23,7 +23,7 @@ import {
   type AssessmentSnapshot,
 } from "./pipeline/assessment-context";
 import { runDetectionStage } from "./pipeline/detection-stage";
-import { registerLegacyCandidates, projectLegacyCandidates, commitLegacyOutcomes, readLegacyOutcomes } from "./pipeline/candidate-registry";
+import { planCompetingReplacements, registerLegacyCandidates, projectLegacyCandidates, commitLegacyOutcomes, readLegacyOutcomes } from "./pipeline/candidate-registry";
 import { runCandidateLifecycle } from "./pipeline/candidate-lifecycle";
 import { runVerificationStage } from "./pipeline/verification-stage";
 import { runRecoveryStage } from "./pipeline/recovery-stage";
@@ -130,6 +130,13 @@ export async function assessWriting(
 
   const lifecycle = await runCandidateLifecycle(context, detection.value, detection.knowledgeRules);
   const registry = registerLegacyCandidates(text, context.sentences, lifecycle.candidates);
+  const competition = planCompetingReplacements(registry.values());
+  log("Candidate Competition", {
+    requestId: context.requestId,
+    groupCount: competition.groups.length,
+    overflowCount: competition.groups.reduce((n, group) => n + group.overflowCandidateIds.length, 0),
+    overlapConflictCount: competition.conflicts.length,
+  });
   const candidates = projectLegacyCandidates(registry, lifecycle.candidates);
   const retrievalById = new Map(
     lifecycle.retrievalDiagnostics.map(diagnostic => [
