@@ -3,7 +3,7 @@ import connectToDatabase from "@/lib/mongodb";
 import { getCurrentSessionUser } from "@/lib/auth/session";
 import { readWritingJson } from "@/lib/writing/request-body";
 import { WritingInputError } from "@/lib/writing/parse-training";
-import { importedRuleId, type ImportedTopic } from "@/lib/writing/import-types";
+import { importedRuleId, type ImportedTopic } from "@/lib/writing/types";
 import { approveWritingRule, findApprovedWritingRules, WritingEmbeddingError, WritingRuleConflict } from "@/lib/writing/rule-search";
 import WritingPrompt from "@/src/models/WritingPrompt";
 import WritingAttempt from "@/src/models/WritingAttempt";

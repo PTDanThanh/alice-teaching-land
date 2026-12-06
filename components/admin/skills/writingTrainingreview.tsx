@@ -2,8 +2,8 @@
 
 import { useState } from "react";
 import { writingRequest } from "@/lib/writing/client-api";
-import { importedRuleId, type ImportedTopic } from "@/lib/writing/import-types";
-import type { WritingRuleView } from "@/lib/writing/rule-types";
+import { importedRuleId, type ImportedTopic } from "@/lib/writing/types";
+import type { WritingRuleView } from "@/lib/writing/types";
 
 const categoryLabels = {
   spelling: "Chính tả", grammar: "Ngữ pháp", sentence_structure: "Cấu trúc câu",

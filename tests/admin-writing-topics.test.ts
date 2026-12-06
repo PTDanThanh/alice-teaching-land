@@ -82,12 +82,8 @@ before(async () => {
     defaultExport: { aggregate: async () => [] },
   });
 
-  ({ POST: adminPost, PATCH: adminPatch } = await import(
-    "../app/api/admin/skills/writing/route"
-  ).then(async (route) => ({
-    POST: route.POST,
-    PATCH: (await import("../app/api/admin/skills/writing/[id]/route")).PATCH,
-  })));
+  ({ POST: adminPost } = await import("../app/api/admin/skills/writing/route"));
+  ({ PATCH: adminPatch } = await import("../app/api/admin/skills/writing/[id]/route"));
   ({ GET: catalogGet } = await import("../app/api/skills/writing/route"));
 });
 

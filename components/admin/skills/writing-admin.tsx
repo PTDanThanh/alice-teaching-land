@@ -4,8 +4,8 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { writingRequest } from "@/lib/writing/client-api";
-import type { AdminWritingTopic, ImportedTopic } from "@/lib/writing/import-types";
-import type { WritingRuleView } from "@/lib/writing/rule-types";
+import type { AdminWritingTopic, ImportedTopic } from "@/lib/writing/types";
+import type { WritingRuleView } from "@/lib/writing/types";
 import { WRITING_LEVELS, type WritingFeedback, type WritingLanguage, type WritingLevel } from "@/lib/writing/types";
 
 const endpoint = "/api/admin/skills/writing";

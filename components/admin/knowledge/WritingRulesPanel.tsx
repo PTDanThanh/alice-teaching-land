@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { ruleCategories, ruleLanguages, ruleLevels, type WritingRuleView } from "@/lib/writing/rule-types";
+import { ruleCategories, ruleLanguages, ruleLevels, type WritingRuleView } from "@/lib/writing/types";
 
 const endpoint = "/api/admin/knowledge/writing-rules";
 const blank: WritingRuleView = {

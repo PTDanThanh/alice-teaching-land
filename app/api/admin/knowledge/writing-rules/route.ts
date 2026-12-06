@@ -2,7 +2,7 @@ import { pageNumber, reply, withKnowledgeAdmin } from "@/lib/knowledge/admin-htt
 import {
   approveWritingRule, listWritingRules, retrieveWritingReferences, WritingEmbeddingError, WritingRuleConflict,
 } from "@/lib/writing/rule-search";
-import { ruleCategories, ruleLanguages, ruleLevels } from "@/lib/writing/rule-types";
+import { ruleCategories, ruleLanguages, ruleLevels } from "@/lib/writing/types";
 
 export const runtime = "nodejs";
 
