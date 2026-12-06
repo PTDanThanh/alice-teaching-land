@@ -23,7 +23,7 @@ import {
   type AssessmentSnapshot,
 } from "./pipeline/assessment-context";
 import { runDetectionStage } from "./pipeline/detection-stage";
-import { planCompetingReplacements, registerLegacyCandidates, projectLegacyCandidates, commitLegacyOutcomes, readLegacyOutcomes } from "./pipeline/candidate-registry";
+import { projectHypothesisContext, planCompetingReplacements, registerLegacyCandidates, projectLegacyCandidates, commitLegacyOutcomes, readLegacyOutcomes } from "./pipeline/candidate-registry";
 import { runCandidateLifecycle } from "./pipeline/candidate-lifecycle";
 import { runVerificationStage } from "./pipeline/verification-stage";
 import { runRecoveryStage } from "./pipeline/recovery-stage";
@@ -205,6 +205,7 @@ export async function assessWriting(
         detection.provider,
         detection.knowledgeRules,
         recoveryEnabled,
+        projectHypothesisContext(registry),
       );
       verificationProvider = verification.provider;
       verificationOutcome = "ok";

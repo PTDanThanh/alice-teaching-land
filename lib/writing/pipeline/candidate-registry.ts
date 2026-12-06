@@ -209,3 +209,28 @@ export function planCompetingReplacements(candidates: readonly RegistryCandidate
   }
   return Object.freeze({ groups: Object.freeze(groups), conflicts: Object.freeze(conflicts) });
 }
+
+// Advisory projection only: legacy candidates and verdict identities remain intact.
+export function projectHypothesisContext(registry: CandidateRegistry, maxChars = 4000) {
+  const candidates = registry.values();
+  const plan = planCompetingReplacements(candidates);
+  const alternatives: Array<{candidateId: string; hypotheses: CorrectionHypothesis[]}> = [];
+  const groups: Array<{candidateIds: readonly string[]; overflowCount: number}> = [];
+  const result = { alternatives, groups };
+  const fits = () => JSON.stringify(result).length <= Math.max(0, Math.min(4000, maxChars));
+  for (const group of plan.groups) {
+    groups.push({ candidateIds: group.candidateIds, overflowCount: group.overflowCandidateIds.length });
+    if (!fits()) groups.pop();
+  }
+  for (const candidate of candidates) {
+    if (candidate.hypotheses.length < 2) continue;
+    const entry = { candidateId: candidate.id, hypotheses: [] as CorrectionHypothesis[] };
+    alternatives.push(entry);
+    for (const h of candidate.hypotheses.slice(1, 4)) {
+      entry.hypotheses.push(h);
+      if (!fits()) entry.hypotheses.pop();
+    }
+    if (!entry.hypotheses.length) alternatives.pop();
+  }
+  return fits() && (alternatives.length || groups.length) ? result : undefined;
+}

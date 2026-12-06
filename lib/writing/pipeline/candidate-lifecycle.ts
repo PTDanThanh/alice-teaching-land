@@ -146,7 +146,7 @@ async function retrieveCandidates(
       const sentenceTokens = tokens(sentence);
       const quoteTokens = tokens(quote);
       const shared: WritingRuleReference[] = current.kind === "language_error" ? knowledgeRules
-        .filter(rule => rule.language === context.prompt.language && rule.category !== category && rule.examples.some(example => {
+        .filter(rule => rule.language === context.prompt.language && (rule.category !== category || item.hypotheses?.some(h => h.category === rule.category && (!h.errorCode || h.errorCode === rule.errorCode))) && rule.examples.some(example => {
           const exampleTokens = tokens(example.incorrect);
           return exampleTokens.length >= 2 && contains(sentenceTokens, exampleTokens) && contains(exampleTokens, quoteTokens);
         }))

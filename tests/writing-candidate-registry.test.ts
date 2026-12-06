@@ -108,3 +108,22 @@ test("UWI03 phase 2 distinguishes overlap from alternatives and preserves indepe
   assert.deepEqual(plan.conflicts, [{ leftId: "c1", rightId: "c2" }]);
   assert.equal(registry.values().length, 3);
 });
+
+import { projectHypothesisContext } from "../lib/writing/pipeline/candidate-registry";
+test("UWI03 phase 3 projects alternative identities and bounded competing groups", () => {
+  const registry = new CandidateRegistry(text);
+  registry.register("c1", "s1", anchor, [a, b]);
+  registry.register("c2", "s1", anchor, [{ ...a, id: "h3", replacement: "to eat" }]);
+  const projection = projectHypothesisContext(registry)!;
+  assert.deepEqual(projection.groups[0].candidateIds, ["c1", "c2"]);
+  assert.equal(projection.alternatives[0].candidateId, "c1");
+  assert.equal(projection.alternatives[0].hypotheses[0].id, "h2");
+  assert.equal(registry.get("c1")?.resolution.kind, "pending");
+});
+test("UWI03 phase 3 advisory budget never removes registry candidates", () => {
+  const registry = new CandidateRegistry(text);
+  registry.register("c1", "s1", anchor, [a, b]);
+  assert.equal(projectHypothesisContext(registry, 10), undefined);
+  assert.equal(registry.get("c1")?.hypotheses.length, 2);
+  assert.ok(JSON.stringify(projectHypothesisContext(registry)).length <= 4000);
+});
