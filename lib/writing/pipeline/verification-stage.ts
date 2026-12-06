@@ -11,10 +11,10 @@ import {
   type FeedbackCandidate,
   type VerificationResult,
 } from "../verify-feedback";
-import type { projectHypothesisContext } from "./candidate-registry";
+import type { CandidateRegistry, projectHypothesisContext } from "./candidate-registry";
 import type { AssessmentContext } from "./assessment-context";
 import { buildReferenceDictionary, normalizeVerificationReferenceIds } from "../contracts/reference-dictionary";
-import { parseVerificationRecordV2 } from "../contracts/verification-contract";
+import { parseVerificationRecordV2, projectLegacyDecisions } from "../contracts/verification-contract";
 
 export type VerificationStageResult = {
   result: VerificationResult;
@@ -40,6 +40,7 @@ export async function runVerificationStage(
   knowledgeRules: CompactWritingRule[],
   recoveryEnabled: boolean,
   hypothesisContext?: ReturnType<typeof projectHypothesisContext>,
+  registry?: CandidateRegistry,
 ): Promise<VerificationStageResult> {
   const startedAt = performance.now();
   const crossModel = process.env.AI_WRITING_CROSS_MODEL_ENABLED === "true";
@@ -226,6 +227,13 @@ export async function runVerificationStage(
     context.sentences,
     context.promptWithCriteria,
   );
+  // Shadow integration: never change legacy feedback or commit decisions here.
+  if (registry && process.env.NODE_ENV === "development") {
+    const decisions = projectLegacyDecisions(verification.value.verifications, result.feedback, registry, context.originalText, context.sentences);
+    const counts: Record<string, number> = {};
+    for (const decision of decisions) counts[decision.kind] = (counts[decision.kind] ?? 0) + 1;
+    console.info("[Writing Unified Decision Shadow]", { requestId: context.requestId, counts, candidateCount: registry.values().length });
+  }
   return {
     result,
     provider: verification.provider,

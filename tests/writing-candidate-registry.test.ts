@@ -147,3 +147,67 @@ test("UWI03 phase 4 rejects duplicate and unknown outcome IDs before committing"
   assert.ok(resolution?.kind === "legacy_outcome" && Object.isFrozen(resolution.feedback?.anchor));
   assert.deepEqual(readLegacyOutcomes(registry, ["c1"], []), [f]);
 });
+
+import { parseUnifiedDecision } from "../lib/writing/contracts/verification-contract";
+const decisionIdentity = { candidateId: "c1", sentenceId: "s1" };
+const decisionEvidence = { ...anchor, reasonVi: "Evidence for the selected occurrence" };
+test("UWI04 phase 1 distinguishes accepted, revised, no-error and unresolved decisions", () => {
+  const accept = { ...decisionIdentity, kind: "accept", hypothesisId: "h1", evidence: decisionEvidence };
+  assert.deepEqual(parseUnifiedDecision(accept), accept);
+  const revision = { anchor, replacement: "eating", category: "grammar", errorCode: "GRAM_VERB_FORM", explanationVi: "Verb complement" };
+  const revised = { ...accept, kind: "revise", revision };
+  assert.deepEqual(parseUnifiedDecision(revised), revised);
+  assert.ok(Object.isFrozen(parseUnifiedDecision(revised)));
+  assert.equal(parseUnifiedDecision({ ...decisionIdentity, kind: "no_error", evidence: decisionEvidence })?.kind, "no_error");
+  for (const reason of ["incorrect_correction", "incomplete_correction", "insufficient_evidence", "classification_uncertain", "dependent_corrections"]) {
+    assert.equal(parseUnifiedDecision({ ...decisionIdentity, kind: "unresolved", reason })?.kind, "unresolved");
+  }
+});
+test("UWI04 phase 1 rejects contradictory or malformed decisions without treating provider failure as a verdict", () => {
+  const accept = { ...decisionIdentity, kind: "accept", hypothesisId: "h1", evidence: decisionEvidence };
+  for (const value of [null, { ...accept, hypothesisId: "" }, { ...accept, evidence: undefined },
+    { ...accept, revision: {} }, { ...accept, kind: "no_error" }, { ...accept, kind: "provider_unavailable" },
+    { ...accept, kind: "unresolved", reason: "incorrect_correction" },
+    { ...accept, evidence: { ...decisionEvidence, end: 99 } },
+    { ...accept, kind: "revise", revision: { anchor, replacement: "eating", category: "grammar", errorCode: "SPELL_TYPO", explanationVi: "Wrong code" } }]) {
+    assert.equal(parseUnifiedDecision(value), undefined);
+  }
+  assert.equal(parseUnifiedDecision({ ...accept, kind: "revise", revision: { anchor, replacement: "", category: "grammar", explanationVi: "Delete redundant word" } })?.kind, "revise");
+});
+
+import { groundUnifiedDecision, readUnifiedDecisionBatch, projectLegacyDecisions } from "../lib/writing/contracts/verification-contract";
+const decisionSentences = [{sentenceId: "s1", start: 0, end: text.length}];
+test("UWI04 phase 2 grounds exact evidence and candidate-local hypothesis identity", () => {
+  const registry = new CandidateRegistry(text);
+  registry.register("c1", "s1", anchor, [a,b]);
+  const accept = {...decisionIdentity, kind: "accept", hypothesisId: "h1", evidence: decisionEvidence};
+  assert.equal(groundUnifiedDecision(accept, registry, text, decisionSentences)?.kind, "accept");
+  assert.equal(groundUnifiedDecision({...accept, hypothesisId: "h2"}, registry, text, decisionSentences), undefined);
+  assert.equal(groundUnifiedDecision({...accept, hypothesisId: "unknown"}, registry, text, decisionSentences), undefined);
+  assert.equal(groundUnifiedDecision({...accept, evidence: {...decisionEvidence, quote: "xxxxxx"}}, registry, text, decisionSentences), undefined);
+  assert.equal(groundUnifiedDecision({...accept, sentenceId: "s2"}, registry, text, decisionSentences), undefined);
+});
+test("UWI04 phase 2 rejects revision outside grounded evidence", () => {
+  const registry = new CandidateRegistry(text);
+  registry.register("c1", "s1", anchor, [a]);
+  const revised = {...decisionIdentity, kind: "revise", hypothesisId: "h1", evidence: decisionEvidence, revision: {anchor: b.anchor, replacement: "like eating", category: "grammar", explanationVi: "Verb form"}};
+  assert.equal(groundUnifiedDecision(revised, registry, text, decisionSentences), undefined);
+  assert.equal(groundUnifiedDecision({...revised, evidence: {...b.anchor, reasonVi: decisionEvidence.reasonVi}}, registry, text, decisionSentences)?.kind, "revise");
+});
+test("UWI04 phase 3 duplicate decisions cannot select a winner", () => {
+  const registry = new CandidateRegistry(text);
+  registry.register("c1", "s1", anchor, [a]);
+  const accept = {...decisionIdentity, kind: "accept", hypothesisId: "h1", evidence: decisionEvidence};
+  assert.equal(readUnifiedDecisionBatch([accept], registry, text, decisionSentences).length, 1);
+  assert.deepEqual(readUnifiedDecisionBatch([accept, {...accept, kind: "no_error"}], registry, text, decisionSentences), []);
+});
+test("UWI04 phase 3 legacy rejection never becomes no_error and shadow projection never commits", () => {
+  const registry = new CandidateRegistry(text);
+  registry.register("c1", "s1", anchor, [a]);
+  const record = {feedbackId: "c1", sentenceId: "s1", correction: {verdict: "rejected", reasonCode: "SEMANTIC_MISMATCH", evidenceQuote: anchor.quote, reasonVi: decisionEvidence.reasonVi}};
+  assert.equal(projectLegacyDecisions([record], [], registry, text, decisionSentences)[0].kind, "unresolved");
+  assert.equal(registry.get("c1")?.resolution.kind, "pending");
+  const f = {id: "c1", revisionId: "r1", kind: "language_error" as const, status: "open" as const, severity: "minor" as const, category: a.category, anchor, replacement: a.replacement, explanationVi: a.explanationVi, verificationStatus: "verified" as const};
+  assert.equal(projectLegacyDecisions([{...record, correction: {...record.correction, verdict: "confirmed"}}], [f], registry, text, decisionSentences)[0].kind, "accept");
+  assert.equal(registry.get("c1")?.resolution.kind, "pending");
+});

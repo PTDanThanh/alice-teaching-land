@@ -206,6 +206,7 @@ export async function assessWriting(
         detection.knowledgeRules,
         recoveryEnabled,
         projectHypothesisContext(registry),
+        registry,
       );
       verificationProvider = verification.provider;
       verificationOutcome = "ok";
