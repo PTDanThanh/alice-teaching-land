@@ -8,8 +8,23 @@ import {
 } from "./writing-feedback-fixtures";
 import type { WritingRuleReference, CompactWritingRule, PreDetectionRetrievalQuery } from "../lib/writing/rule-search";
 import { buildWritingChunks, segmentWritingSentences } from "../lib/writing/preprocess";
-import { normalizeFeedback } from "../lib/writing/feedback-normalizer";
+import { normalizeFeedback } from "../lib/writing/feedback-processing";
+import { validateNormalizedFeedback } from "../lib/writing/feedback-processing";
 import { validateCorrectionScope } from "../lib/writing/verify-feedback";
+import { createAssessmentContext } from "../lib/writing/pipeline/assessment-context";
+import { runRecoveryStage } from "../lib/writing/pipeline/recovery-stage";
+import { buildFinalFeedback, limitFinalFeedbackByGroups } from "../lib/writing/pipeline/final-feedback-builder";
+import { parseDetectionLanguageErrorV2 } from "../lib/writing/detection-contract";
+import {
+  buildReferenceDictionary,
+  normalizeVerificationReferenceIds,
+  resolveReferenceDictionaryIds,
+} from "../lib/writing/contracts/reference-dictionary";
+import { runFinalConsistency } from "../lib/writing/correction/final-consistency";
+import {
+  buildVerificationContractInstructions,
+  parseVerificationRecordV2,
+} from "../lib/writing/contracts/verification-contract";
 
 type TestCandidate = {
   feedbackId: string;
@@ -73,6 +88,7 @@ function ruleReference(entryId: string, source: "metadata" | "vector" = "metadat
 function setupState() {
   generateCalls = 0;
   delete process.env.WRITING_KNOWLEDGE_FIRST_ENABLED;
+  delete process.env.WRITING_SECONDARY_DETECTION_ENABLED;
   knowledgeCalls = 0;
   knowledgeQuery = undefined;
   knowledgeResult = async () => ({ status: "empty" });
@@ -121,7 +137,7 @@ before(async () => {
           : verificationResponse;
         return {
           value: validate(raw),
-          provider: "groq",
+          provider: env?.AI_WRITING_ASSESSMENT_PRIMARY === "gemini" ? "gemini" : "groq",
           model: "mock-writing",
           usage: { promptTokens: 250, completionTokens: 40, totalTokens: 290 },
         };
@@ -147,14 +163,25 @@ before(async () => {
 
 beforeEach(setupState);
 
+
 afterEach(() => {
-  if (originalKnowledgeGate === undefined) delete process.env.WRITING_KNOWLEDGE_FIRST_ENABLED;
-  else process.env.WRITING_KNOWLEDGE_FIRST_ENABLED = originalKnowledgeGate;
+  if (originalKnowledgeGate === undefined) {
+    delete process.env.WRITING_KNOWLEDGE_FIRST_ENABLED;
+  } else {
+    process.env.WRITING_KNOWLEDGE_FIRST_ENABLED = originalKnowledgeGate;
+  }
+
+  delete process.env.WRITING_SECONDARY_DETECTION_ENABLED;
+
   for (const [key, value] of embeddingEnvironment) {
-    if (value === undefined) delete process.env[key];
-    else process.env[key] = value;
+    if (value === undefined) {
+      delete process.env[key];
+    } else {
+      process.env[key] = value;
+    }
   }
 });
+
 
 function prompt(language: "en" | "fr" = "en") {
   return {
@@ -657,7 +684,7 @@ for (const invalid of [false, true]) {
       return {
         verifications: [{
           feedbackId: c.feedbackId, sentenceId: c.sentenceId, correction: {
-            verdict: "revised", reasonCode: "CATEGORY_MISMATCH", reasonVi: "Dạng động từ không phù hợp với ngữ cảnh sở thích.", evidenceQuote: text,
+            verdict: "revised", analysis: confirmedCorrection().analysis, reasonCode: "CATEGORY_MISMATCH", reasonVi: "Dạng động từ không phù hợp với ngữ cảnh sở thích.", evidenceQuote: text,
             revision: { category: "grammar", errorCode: "GRAM_VERB_FORM", replacement: invalid ? "eatted" : "eating", explanationVi: "Có thể dùng like + V-ing để diễn tả sở thích." }
           }, references: c.references.map(({ entryId, version }) => ({ entryId, version, verdict: "relevant" }))
         }]
@@ -671,10 +698,10 @@ for (const invalid of [false, true]) {
     assert.equal(item.revisionId, writingRequestId);
     assert.equal(item.status, "open");
     assert.deepEqual(item.anchor, { start: 7, end: 13, quote: "eatted" });
-    assert.equal(item.replacement, invalid ? "eaten" : "eating");
+    assert.equal(item.replacement, invalid ? undefined : "eating");
     assert.equal(item.category, invalid ? "spelling" : "grammar");
     assert.equal(item.errorCode, invalid ? "SPELL_TYPO" : "GRAM_VERB_FORM");
-    assert.equal(item.verificationStatus, invalid ? "unverified" : "verified");
+    assert.equal(item.verificationStatus, invalid ? "unsafe" : "verified");
     assert.ok(!item.references?.length);
     assert.equal(generateCalls, 2);
     assert.equal(retrievalCalls, 1);
@@ -732,8 +759,8 @@ test("downgrades confirmation with a failed scope check", async () => {
   const feedback = await assess();
   assert.equal(feedback.length, 3);
   assert.ok(feedback.every(item => item.kind === "language_error" &&
-    item.verificationStatus === "unverified" &&
-    item.references?.[0]?.entryId === "writing:en:scope"));
+    item.verificationStatus === "unsafe" &&
+    item.replacement === undefined && !item.references?.length));
 });
 
 test("rejects whole-sentence fragment corrections even when the verifier claims scope pass", async () => {
@@ -844,7 +871,7 @@ for (const provider of ["groq", "gemini"] as const) {
       await assess();
       assert.equal(generateCalls, 2);
       assert.equal(verificationEnv?.AI_WRITING_ASSESSMENT_PRIMARY, provider === "groq" ? "gemini" : "groq");
-      assert.equal(verificationEnv?.AI_WRITING_ASSESSMENT_FALLBACK, provider);
+      assert.equal(verificationEnv?.AI_WRITING_ASSESSMENT_FALLBACK, "");
       assert.notEqual(verificationEnv, process.env);
       assert.equal(verificationEnv?.AI_FREE_TIER_ONLY, process.env.AI_FREE_TIER_ONLY);
     } finally {
@@ -924,6 +951,7 @@ test("same-category revisions preserve a valid existing errorCode when the verif
       sentenceId,
       correction: {
         verdict: "revised",
+        analysis: confirmedCorrection().analysis,
         reasonCode: "SEMANTIC_MISMATCH",
         reasonVi: "Sau động từ like, dạng V-ing phù hợp hơn với ý nghĩa.",
         evidenceQuote: text,
@@ -1054,8 +1082,10 @@ test("LC-03 long focus ranges preserve every source character and parent offsets
 });
 
 function knowledgeFixture(): CompactWritingRule {
-  return { entryId: "writing:en:fixture", version: 1, language: "en", level: "A1", category: "grammar",
-    title: "Verb agreement", ruleVi: "Use the appropriate verb form.", examples: [{ incorrect: "I has", corrected: "I have" }] };
+  return {
+    entryId: "writing:en:fixture", version: 1, language: "en", level: "A1", category: "grammar",
+    title: "Verb agreement", ruleVi: "Use the appropriate verb form.", examples: [{ incorrect: "I has", corrected: "I have" }]
+  };
 }
 
 test("KF05 disabled gate preserves original detection payload", async () => {
@@ -1092,14 +1122,936 @@ for (const status of ["empty", "unavailable", "throw"] as const) {
 
 test("KF05 bounds serialized context and excludes wrong-language rules", async () => {
   process.env.WRITING_KNOWLEDGE_FIRST_ENABLED = "true";
-  knowledgeResult = async () => ({ status: "found", knowledgeRules: [
-    { ...knowledgeFixture(), language: "fr" },
-    { ...knowledgeFixture(), ruleVi: "x".repeat(9000) },
-    ...Array.from({ length: 6 }, (_, i) => ({ ...knowledgeFixture(), entryId: `fixture-${i}`, examples: Array(3).fill({ incorrect: "a", corrected: "b" }) })),
-  ] });
+  knowledgeResult = async () => ({
+    status: "found", knowledgeRules: [
+      { ...knowledgeFixture(), language: "fr" },
+      { ...knowledgeFixture(), ruleVi: "x".repeat(9000) },
+      ...Array.from({ length: 6 }, (_, i) => ({ ...knowledgeFixture(), entryId: `fixture-${i}`, examples: Array(3).fill({ incorrect: "a", corrected: "b" }) })),
+    ]
+  });
   await assess();
   const rules = (detectionInput as { knowledgeRules: CompactWritingRule[] }).knowledgeRules;
   assert.equal(rules.length, 6);
   assert.ok(JSON.stringify(rules).length <= 8000);
   assert.ok(rules.every(rule => rule.language === "en" && rule.examples.length <= 2));
+});
+
+
+test("KF06 blocks expanded replacement that copies untouched coordinated context", () => {
+  const text = "She decided studying harder and improving her writing skills.";
+  const sentences = segmentWritingSentences(text, "en");
+  const quote = "decided studying";
+  const start = text.indexOf(quote);
+  const scope = validateCorrectionScope({
+    id: "kf06-scope", revisionId: writingRequestId, kind: "language_error",
+    category: "grammar", severity: "major", status: "open", explanationVi: "Correct parallel verbs.",
+    anchor: { start, end: start + quote.length, quote },
+    replacement: "decided to study harder and improve",
+  }, "s1", text, sentences, "en");
+  assert.equal(scope.safe, false);
+  assert.equal(scope.reasonCode, "CORRECTION_BOUNDARY_DUPLICATION");
+});
+
+test("KF06 permits a correctly scoped coordinated replacement", () => {
+  const text = "She decided studying harder and improving her writing skills.";
+  const quote = "decided studying harder and improving";
+  const start = text.indexOf(quote);
+  const scope = validateCorrectionScope({
+    id: "kf06-safe", revisionId: writingRequestId, kind: "language_error",
+    category: "grammar", severity: "major", status: "open", explanationVi: "Correct parallel verbs.",
+    anchor: { start, end: start + quote.length, quote },
+    replacement: "decided to study harder and improve",
+  }, "s1", text, segmentWritingSentences(text, "en"), "en");
+  assert.equal(scope.safe, true);
+  assert.equal(scope.correctedSentence, "She decided to study harder and improve her writing skills.");
+});
+
+test("suppresses explicitly failed uncertain corrections without suppressing unknown ones", async () => {
+  verificationResponse = (input: unknown) => ({
+    verifications: candidatesFrom(input).map((c, i) => ({
+      feedbackId: c.feedbackId, sentenceId: c.sentenceId,
+      correction: i === 0 ? { verdict: "uncertain", analysis: { grammar: "fail" } } : { verdict: "uncertain" }, references: [],
+    }))
+  });
+  const feedback = await assess();
+  assert.equal(feedback.length, 3);
+  assert.ok(feedback[0].kind === "language_error");
+  assert.equal(feedback[0].verificationStatus, "unsafe");
+  assert.equal(feedback[0].replacement, undefined);
+  assert.ok(feedback.slice(1).every(item => item.kind === "language_error" && item.verificationStatus === "unverified" && item.replacement !== undefined));
+});
+
+test("controlled revision expands an exact grounded anchor for coordinated verbs", async () => {
+  const text = "She decided studying harder and improving her writing skills.";
+  detectionResponse = { feedback: [{ kind: "language_error", sentenceId: "s1", category: "grammar", errorCode: "GRAM_VERB_FORM", quote: "decided studying", replacement: "decided to study", severity: "minor", explanationVi: "Dạng động từ chưa phù hợp." }], coverage: [] };
+  verificationResponse = (input: unknown) => ({ verifications: candidatesFrom(input).map(({ feedbackId, sentenceId }) => ({ feedbackId, sentenceId, correction: { verdict: "revised", analysis: confirmedCorrection().analysis, reasonCode: "CORRECTION_UNSUPPORTED", reasonVi: "Hai động từ phối hợp cần cùng dạng nguyên mẫu.", evidenceQuote: text, revision: { quote: "decided studying harder and improving", replacement: "decided to study harder and improve", category: "grammar", errorCode: "GRAM_VERB_FORM", explanationVi: "Dùng hai động từ nguyên mẫu phối hợp." } }, references: [] })) });
+  const feedback = await assess(text);
+  assert.equal(feedback.length, 1);
+  const item = feedback[0];
+  assert.ok(item.kind === "language_error");
+  assert.equal(item.anchor?.quote, "decided studying harder and improving");
+  assert.equal(item.replacement, "decided to study harder and improve");
+  assert.equal(item.verificationStatus, "verified");
+});
+
+
+test("secondary detection recovers missing errors even with zero primary candidates", async () => {
+  process.env.WRITING_SECONDARY_DETECTION_ENABLED = "true";
+  detectionResponse = { feedback: [], coverage: [] };
+  const item = { kind: "language_error", sentenceId: "s1", quote: "go", occurrence: 0, replacement: "goes", category: "grammar", errorCode: "GRAM_SVA", severity: "minor", explanationVi: "Chủ ngữ số ít cần động từ chia phù hợp." };
+  verificationResponse = { verifications: [], additionalFeedback: [item, item, { ...item, quote: "not in source" }] };
+  const feedback = await assess("She go to school.");
+  assert.equal(generateCalls, 2);
+  assert.equal(feedback.length, 1);
+  assert.ok(feedback[0].kind === "language_error");
+  assert.equal(feedback[0].replacement, "goes");
+  assert.equal(feedback[0].verificationStatus, "unverified");
+});
+
+test("WIA-02 assessment context preserves the immutable document and original offsets", () => {
+  const text = "She go to school. He forgetted homework.";
+  const context = createAssessmentContext(text, prompt("en"), "wia-02-context");
+  assert.equal(context.originalText, text);
+  assert.equal(context.requestId, "wia-02-context");
+  assert.equal(context.sentences.length, 2);
+  assert.equal(context.sentences[0].text, "She go to school.");
+  assert.ok(context.chunks.every(chunk =>
+    chunk.start >= 0
+    && chunk.end <= text.length
+    && text.slice(chunk.start, chunk.end).length > 0,
+  ));
+});
+
+test("WIA-02 recovery preserves normalized anchor and rejects overlapping findings", () => {
+  const text = "She go and go to school.";
+  const context = createAssessmentContext(text, prompt("en"), "wia-02-recovery");
+  const accepted = runRecoveryStage(context, [{
+    kind: "language_error",
+    sentenceId: "s1",
+    quote: "She go",
+    occurrence: 0,
+    replacement: "She goes",
+    category: "grammar",
+    errorCode: "GRAM_SVA",
+    severity: "minor",
+    explanationVi: "Chủ ngữ số ít cần động từ chia.",
+  }], [], []);
+  assert.equal(accepted.recovered.length, 1);
+  assert.equal(accepted.recovered[0].kind, "language_error");
+  assert.equal(
+    accepted.recovered[0].kind === "language_error"
+      ? accepted.recovered[0].anchor?.quote
+      : undefined,
+    "She go",
+  );
+
+  const overlap = runRecoveryStage(context, [
+    {
+      kind: "language_error",
+      sentenceId: "s1",
+      quote: "She go",
+      occurrence: 0,
+      replacement: "She goes",
+      category: "grammar",
+      severity: "minor",
+      explanationVi: "Chủ ngữ số ít cần động từ chia.",
+    },
+  ], [], accepted.recovered);
+  assert.equal(overlap.recovered.length, 0);
+  assert.equal(overlap.rejections.overlap, 1);
+});
+
+test("WIA-02 final feedback builder preserves deterministic ordering and feedback IDs", () => {
+  const text = "I has a book.";
+  const context = createAssessmentContext(text, prompt("en"), "wia-02-final");
+  const normalized = normalizeFeedback({
+    kind: "language_error",
+    sentenceId: "s1",
+    quote: "I has",
+    replacement: "I have",
+    category: "grammar",
+    errorCode: "GRAM_SVA",
+    severity: "minor",
+    explanationVi: "Chủ ngữ I cần động từ have.",
+  }, text, context.sentences);
+  assert.ok(normalized.value);
+  const validated = validateNormalizedFeedback(
+    normalized.value,
+    text,
+    context.promptWithCriteria,
+    "wia-02-final",
+  );
+  assert.ok(validated.value);
+  const feedback = {
+    ...validated.value.feedback,
+    verificationStatus: "verified" as const,
+  };
+  const result = buildFinalFeedback(
+    context,
+    [validated.value],
+    [feedback],
+    [],
+    new Map([[feedback.id, { sentenceId: "s1" }]]),
+    [],
+    { confirmed: 1, revised: 0, rejected: 0, uncertain: 0, rejectedWithoutEvidence: 0 },
+    {},
+    Date.now(),
+    { provider: "groq", model: "mock", rawFeedbackCount: 1 },
+    { outcome: "ok", provider: "gemini" },
+    2,
+    1,
+    1,
+    0,
+    1,
+    {},
+    {},
+    0,
+    {},
+  );
+  assert.equal(result.feedback.length, 1);
+  assert.equal(result.feedback[0].id, feedback.id);
+  assert.equal(
+    result.feedback[0].kind === "language_error"
+      ? result.feedback[0].replacement
+      : undefined,
+    "I have",
+  );
+});
+
+test("WIA03 atomic edits preserve source offsets and reject overlaps", async () => {
+  const { simulateAtomicEdits } = await import("../lib/writing/correction/atomic-edit");
+  const text = "She cook and tell.";
+  const edits = [{ start: 4, end: 8, quote: "cook", replacement: "cooked" }, { start: 13, end: 17, quote: "tell", replacement: "told" }];
+  assert.equal(simulateAtomicEdits(text, edits), "She cooked and told.");
+  assert.equal(simulateAtomicEdits(text, [...edits, edits[0]]), undefined);
+  assert.equal(simulateAtomicEdits(text, [{ ...edits[0], quote: "fake" }]), undefined);
+});
+
+test("WIA03 decomposition requires exact unchanged gaps", async () => {
+  const { decomposeRevision } = await import("../lib/writing/correction/atomic-edit");
+  const text = "She cook and tell.";
+  const anchors = [{ start: 4, end: 8, quote: "cook" }, { start: 13, end: 17, quote: "tell" }];
+  assert.deepEqual(decomposeRevision(text, "She cooked and told.", anchors), [{ ...anchors[0], replacement: "cooked" }, { ...anchors[1], replacement: "told" }]);
+  assert.equal(decomposeRevision(text, "He cooked and told.", anchors), undefined);
+  assert.equal(decomposeRevision(text, "She cooked and told.", anchors.slice(0, 1)), undefined);
+});
+
+test("WIA03 shared revision narrows each independently revised candidate", async () => {
+  const text = "She cook and tell.";
+  detectionResponse = { feedback: ["cook", "tell"].map(quote => ({ kind: "language_error", sentenceId: "s1", category: "grammar", quote, replacement: quote + "s", severity: "minor", explanationVi: "Dạng động từ chưa phù hợp." })), coverage: [] };
+  verificationResponse = (input: unknown) => ({ verifications: candidatesFrom(input).map(({ feedbackId, sentenceId }) => ({ feedbackId, sentenceId, correction: { verdict: "revised", analysis: confirmedCorrection().analysis, reasonCode: "SEMANTIC_MISMATCH", reasonVi: "Ngữ cảnh yêu cầu dạng động từ quá khứ.", evidenceQuote: text, revision: { quote: text, replacement: "She cooked and told.", category: "grammar", explanationVi: "Dùng dạng động từ quá khứ." } }, references: [] })) });
+  const feedback = await assess(text);
+  assert.deepEqual(feedback.map(item => item.kind === "language_error" ? [item.anchor?.quote, item.replacement, item.verificationStatus] : []), [["cook", "cooked", "verified"], ["tell", "told", "verified"]]);
+  assert.equal(generateCalls, 2);
+});
+
+test("WIA03 final guard suppresses overlapping edits and preserves independent edits", async () => {
+  const { guardFinalCorrections } = await import("../lib/writing/correction/final-consistency");
+  const text = "She cook and tell.";
+  const make = (id: string, start: number, end: number, replacement: string): import("../lib/writing/types").WritingFeedback => ({ id, revisionId: "r", status: "open", kind: "language_error", category: "grammar", severity: "minor", explanationVi: "Test", verificationStatus: "verified", anchor: { start, end, quote: text.slice(start, end) }, replacement });
+  const result = guardFinalCorrections(text, [make("a", 4, 8, "cooked"), make("b", 4, 8, "cooks"), make("c", 13, 17, "told")]);
+  assert.deepEqual(result.map(item => item.kind === "language_error" ? [item.id, item.verificationStatus, item.replacement] : []), [["a", "unsafe", undefined], ["b", "unsafe", undefined], ["c", "verified", "told"]]);
+});
+
+test("WIA03 shared revision never resurrects an independently rejected candidate", async () => {
+  const text = "She cook and tell.";
+  detectionResponse = { feedback: ["cook", "tell"].map(quote => ({ kind: "language_error", sentenceId: "s1", category: "grammar", quote, replacement: quote + "s", severity: "minor", explanationVi: "Dạng động từ chưa phù hợp." })), coverage: [] };
+  verificationResponse = (input: unknown) => ({ verifications: candidatesFrom(input).map(({ feedbackId, sentenceId }, i) => ({ feedbackId, sentenceId, correction: { verdict: i === 0 ? "revised" : "rejected", analysis: confirmedCorrection().analysis, reasonCode: "SEMANTIC_MISMATCH", reasonVi: "Ngữ cảnh yêu cầu dạng động từ quá khứ.", evidenceQuote: text, ...(i === 0 ? { revision: { quote: text, replacement: "She cooked and told.", category: "grammar", explanationVi: "Dùng dạng động từ quá khứ." } } : {}) }, references: [] })) });
+  const feedback = await assess(text);
+  assert.equal(feedback.length, 1);
+  assert.ok(feedback[0].kind === "language_error");
+  assert.equal(feedback[0].replacement, "cooked");
+});
+
+test("WIA04 detection contract V2 preserves valid records and rejects malformed records", () => {
+  const valid = parseDetectionLanguageErrorV2({
+    kind: "language_error",
+    sentenceId: "s1",
+    quote: "wake",
+    replacement: "wakes",
+    category: "grammar",
+    severity: "minor",
+    explanationVi: "Chủ ngữ số ít cần động từ chia.",
+  }, new Set(["s1"]));
+  assert.equal(valid?.replacement, "wakes");
+  assert.equal(parseDetectionLanguageErrorV2({
+    kind: "language_error",
+    sentenceId: "missing",
+    quote: "wake",
+    replacement: "wakes",
+    category: "grammar",
+    severity: "minor",
+    explanationVi: "Chủ ngữ số ít cần động từ chia.",
+  }, new Set(["s1"])), undefined);
+});
+
+test("WIA04 French and English verification instructions propagate source language", () => {
+  const english = buildVerificationContractInstructions("en");
+  const french = buildVerificationContractInstructions("fr");
+  assert.match(english, /English \(en\)/u);
+  assert.match(french, /French \(fr\)/u);
+  assert.match(french, /conjugation, agreement/u);
+});
+
+test("WIA04 verification contract V2 accepts four verdicts and rejects unknown verdict", () => {
+  const ids = new Set(["f1"]);
+  assert.equal(parseVerificationRecordV2({
+    feedbackId: "f1",
+    sentenceId: "s1",
+    correction: { verdict: "confirmed" },
+  }, ids)?.verdict.verdict, "confirmed");
+  assert.equal(parseVerificationRecordV2({
+    feedbackId: "f1",
+    sentenceId: "s1",
+    correction: { verdict: "revised", revision: { replacement: "goes" } },
+  }, ids)?.verdict.verdict, "revised");
+  assert.equal(parseVerificationRecordV2({
+    feedbackId: "f1",
+    sentenceId: "s1",
+    correction: { verdict: "rejected", reasonCode: "CORRECTION_UNSUPPORTED" },
+  }, ids)?.verdict.verdict, "rejected");
+  assert.equal(parseVerificationRecordV2({
+    feedbackId: "f1",
+    sentenceId: "s1",
+    correction: { verdict: "uncertain" },
+  }, ids)?.verdict.verdict, "uncertain");
+  assert.equal(parseVerificationRecordV2({
+    feedbackId: "f1",
+    sentenceId: "s1",
+    correction: { verdict: "maybe" },
+  }, ids), undefined);
+  assert.equal(parseVerificationRecordV2({
+    feedbackId: "other",
+    sentenceId: "s1",
+    correction: { verdict: "confirmed" },
+  }, ids), undefined);
+});
+
+test("WIA04 contradictory confirmed/revision record stays outside verified contract", () => {
+  const ids = new Set(["f1"]);
+  const record = parseVerificationRecordV2({
+    feedbackId: "f1",
+    sentenceId: "s1",
+    correction: {
+      verdict: "confirmed",
+      revision: { replacement: "goes" },
+      analysis: { grammar: "fail", meaning: "pass", scope: "pass", classification: "pass" },
+    },
+  }, ids);
+  assert.equal(record?.verdict.verdict, "confirmed");
+});
+
+test("WIA04 reference dictionary deduplicates entryId/version deterministically", () => {
+  const reference = ruleReference("writing:en:shared");
+  const built = buildReferenceDictionary([
+    { feedbackId: "f1", references: [reference, reference] },
+    { feedbackId: "f2", references: [reference] },
+  ]);
+  assert.equal(built.uniqueReferenceCount, 1);
+  assert.equal(built.duplicateReferenceCount, 2);
+  assert.deepEqual(built.candidateReferenceIds.f1, ["r1"]);
+  assert.deepEqual(built.candidateReferenceIds.f2, ["r1"]);
+  assert.equal(Object.keys(built.dictionary).length, 1);
+
+  const resolved = resolveReferenceDictionaryIds(["r1", "missing"], built.dictionary);
+  assert.equal(resolved.length, 1);
+  assert.equal(resolved[0].entryId, "writing:en:shared");
+  assert.equal(resolved[0].version, 1);
+});
+
+test("WIA04 reference dictionary keeps different versions distinct", () => {
+  const base = ruleReference("writing:en:versioned");
+  const older = { ...base, version: 1 };
+  const newer = { ...base, version: 2 };
+  const built = buildReferenceDictionary([
+    { feedbackId: "f1", references: [older, newer] },
+  ]);
+  assert.equal(built.uniqueReferenceCount, 2);
+  assert.deepEqual(built.candidateReferenceIds.f1, ["r1", "r2"]);
+  assert.equal(built.dictionary.r1.version, 1);
+  assert.equal(built.dictionary.r2.version, 2);
+});
+
+test("WIA04 reference dictionary empty state and hallucinated ID rejection", () => {
+  const built = buildReferenceDictionary([
+    { feedbackId: "f1", references: [] },
+  ]);
+  assert.equal(built.uniqueReferenceCount, 0);
+  assert.equal(built.duplicateReferenceCount, 0);
+  assert.deepEqual(built.candidateReferenceIds.f1, []);
+  assert.deepEqual(resolveReferenceDictionaryIds(["hallucinated"], built.dictionary), []);
+});
+
+test("WIA04 repeated quote contract keeps exact occurrence context", () => {
+  const text = "She gave a clear answer but did not express her ideas clear.";
+  const sentences = segmentWritingSentences(text, "en");
+  const normalized = normalizeFeedback({
+    kind: "language_error",
+    sentenceId: "s1",
+    quote: "clear",
+    occurrence: 1,
+    contextBefore: "ideas ",
+    contextAfter: ".",
+    replacement: "clearly",
+    category: "grammar",
+    severity: "minor",
+    explanationVi: "Clear là tính từ; cần trạng từ clearly ở vị trí này.",
+  }, text, sentences);
+  assert.ok(normalized.value);
+  assert.equal(normalized.value.anchor?.start, text.lastIndexOf("clear"));
+  assert.equal(normalized.value.anchor?.quote, "clear");
+});
+
+test("WIA04 clean English and French inputs do not become forced language errors", async () => {
+  detectionResponse = { feedback: [], coverage: [] };
+  const english = await assess("I like to eat apples. I have eaten breakfast.");
+  assert.ok(!english.some(item => item.kind === "language_error"));
+
+  generateCalls = 0;
+  const french = await assess("Hier, elle est allée au marché et elle a acheté des pommes.", "fr");
+  assert.ok(!french.some(item => item.kind === "language_error"));
+});
+
+test("WIA04 detection parser removes malformed language records in production assessment", async () => {
+  detectionResponse = {
+    feedback: [
+      {
+        kind: "language_error",
+        sentenceId: "missing",
+        quote: "missing",
+        replacement: "wrong",
+        category: "grammar",
+        severity: "minor",
+        explanationVi: "Không hợp lệ và không thuộc câu nguồn.",
+      },
+      {
+        kind: "language_error",
+        sentenceId: "s1",
+        quote: "I has",
+        replacement: "I have",
+        category: "grammar",
+        errorCode: "GRAM_SVA",
+        severity: "minor",
+        explanationVi: "Chủ ngữ I cần động từ have.",
+      },
+    ],
+    coverage: [],
+  };
+  const feedback = await assess("I has a book.");
+  assert.equal(feedback.length, 1);
+  assert.equal(feedback[0].kind, "language_error");
+  assert.equal(feedback[0].kind === "language_error" ? feedback[0].anchor?.quote : undefined, "I has");
+});
+
+test("WIA04 verification referenceIds resolve only to supplied dictionary entries", () => {
+  const dictionary = buildReferenceDictionary([
+    { feedbackId: "f1", references: [ruleReference("writing:en:authorized")] },
+  ]).dictionary;
+  const normalized = normalizeVerificationReferenceIds([{
+    feedbackId: "f1",
+    sentenceId: "s1",
+    correction: { verdict: "confirmed" },
+    references: [
+      { referenceId: "r1", verdict: "relevant" },
+      { referenceId: "unknown", verdict: "relevant" },
+    ],
+  }], dictionary);
+  assert.ok(Array.isArray(normalized));
+  const record = normalized[0] as Record<string, unknown>;
+  assert.deepEqual(record.references, [{
+    entryId: "writing:en:authorized",
+    version: 1,
+    verdict: "relevant",
+  }]);
+});
+
+test("WIA04 production verification validates V2 record identity and resolves referenceId", async () => {
+  retrieve = async () => [ruleReference("writing:en:authorized")];
+  verificationResponse = (input: unknown) => {
+    const candidates = input && typeof input === "object" && "candidates" in input
+      ? input.candidates as TestCandidate[] : [];
+    return {
+      verifications: [
+        ...candidates.map(candidate => ({
+          feedbackId: candidate.feedbackId,
+          sentenceId: candidate.sentenceId,
+          correction: confirmedCorrection(),
+          references: [{ referenceId: "r1", verdict: "relevant" }],
+        })),
+        {
+          feedbackId: "unknown-feedback",
+          sentenceId: "s1",
+          correction: { verdict: "confirmed" },
+          references: [],
+        },
+      ],
+    };
+  };
+  const feedback = await assess();
+  assert.equal(feedback.length, 3);
+  assert.ok(feedback.every(item =>
+    item.kind === "language_error"
+    && item.references?.some(reference => reference.entryId === "writing:en:authorized")
+  ));
+});
+
+test("WIA05 recovery rejects competing edits regardless of order and deduplicates identical edits", () => {
+  const context = createAssessmentContext("She go to school.", prompt("en"), "wia05");
+  const raw = { kind: "language_error", sentenceId: "s1", quote: "go", replacement: "goes", category: "grammar", severity: "minor", explanationVi: "Chủ ngữ số ít cần chia động từ." };
+  const alternative = { ...raw, replacement: "went" };
+  for (const findings of [[raw, alternative], [alternative, raw]]) {
+    const result = runRecoveryStage(context, findings, [], []);
+    assert.equal(result.recovered.length, 0);
+    assert.equal(result.rejections.recovery_conflict, 2);
+  }
+  const result = runRecoveryStage(context, [raw, raw], [], []);
+  assert.equal(result.recovered.length, 1);
+  assert.equal(result.rejections.duplicate, 1);
+});
+
+test("WIA05 recovery respects remaining budget and original rejected anchors", () => {
+  const context = createAssessmentContext("She go to school.", prompt("en"), "wia05");
+  const raw = { kind: "language_error", sentenceId: "s1", quote: "go", replacement: "goes", category: "grammar", severity: "minor", explanationVi: "Chủ ngữ số ít cần chia động từ." };
+  const result = runRecoveryStage(context, [raw], [], []);
+  assert.equal(result.recovered.length, 1);
+  assert.equal(runRecoveryStage({ ...context, limit: 0 }, [raw], [], []).rejections.budget, 1);
+  const normalized = normalizeFeedback(raw, context.originalText, context.sentences);
+  assert.ok(normalized.value);
+  const validated = validateNormalizedFeedback(normalized.value, context.originalText, context.promptWithCriteria, context.revisionId);
+  assert.ok(validated.value);
+  assert.equal(runRecoveryStage(context, [raw], [{ item: validated.value, references: [] }], []).rejections.overlap, 1);
+});
+
+test("WIA05 dependent recovery group is atomic under budget and invalid anchors", () => {
+  const context = createAssessmentContext("She decided studying harder and improving her skills.", prompt("en"), "wia05-group");
+  const base = { kind: "language_error", sentenceId: "s1", category: "grammar", severity: "minor", explanationVi: "Cần dùng dạng động từ phù hợp.", recoveryGroupId: "g1" };
+  const first = { ...base, quote: "studying", replacement: "to study" };
+  const second = { ...base, quote: "improving", replacement: "improve" };
+  assert.equal(runRecoveryStage(context, [first, second], [], []).recovered.length, 2);
+  assert.equal(runRecoveryStage({ ...context, limit: 1 }, [first, second], [], []).recovered.length, 0);
+  assert.equal(runRecoveryStage(context, [first, { ...second, quote: "invented" }], [], []).recovered.length, 0);
+  assert.equal(runRecoveryStage(context, [first], [], []).recovered.length, 0);
+  assert.equal(runRecoveryStage({ ...context, limit: 2 }, [first, second], [], [], 1).recovered.length, 0);
+});
+
+test("WIA05 recovers a distinct companion without overwriting the primary edit", () => {
+  const context = createAssessmentContext("She decided studying harder and improving her skills.", prompt("en"), "wia05-companion");
+  const base = { kind: "language_error", sentenceId: "s1", category: "grammar", severity: "minor", explanationVi: "Cần dùng dạng động từ phù hợp." };
+  const normalized = normalizeFeedback({ ...base, quote: "studying", replacement: "to study" }, context.originalText, context.sentences);
+  assert.ok(normalized.value);
+  const validated = validateNormalizedFeedback(normalized.value, context.originalText, context.promptWithCriteria, context.revisionId);
+  assert.ok(validated.value);
+  const primary = validated.value.feedback;
+  const result = runRecoveryStage(context, [{ ...base, quote: "improving", replacement: "improve" }], [{ item: validated.value, references: [] }], [primary]);
+  assert.equal(result.recovered.length, 1);
+  assert.equal(result.recovered[0].kind === "language_error" && result.recovered[0].verificationStatus, "unverified");
+});
+
+test("WIA06-T01 invalid final anchor is marked unsafe", () => {
+  const text = "She go to school.";
+  const item = {
+    id: "t01", revisionId: "r", status: "open" as const, kind: "language_error" as const,
+    category: "grammar" as const, severity: "minor" as const, explanationVi: "Test",
+    verificationStatus: "verified" as const,
+    anchor: { start: 99, end: 102, quote: "fake" },
+    replacement: "goes",
+  };
+  const result = runFinalConsistency(text, [item], new Set());
+  assert.equal(result.diagnostics.invalidAnchorCount, 1);
+  assert.ok(result.feedback[0].kind === "language_error");
+  assert.equal(result.feedback[0].kind === "language_error" ? result.feedback[0].verificationStatus : undefined, "unsafe");
+  assert.equal(result.feedback[0].kind === "language_error" ? result.feedback[0].replacement : undefined, undefined);
+});
+
+test("WIA06-T02 unchanged replacement is suppressed and deletion remains valid", () => {
+  const text = "Remove this word.";
+  const unchanged = {
+    id: "t02a", revisionId: "r", status: "open" as const, kind: "language_error" as const,
+    category: "grammar" as const, severity: "minor" as const, explanationVi: "Test",
+    verificationStatus: "verified" as const, anchor: { start: 7, end: 11, quote: "this" }, replacement: "this",
+  };
+  const deletion = {
+    id: "t02b", revisionId: "r", status: "open" as const, kind: "language_error" as const,
+    category: "grammar" as const, severity: "minor" as const, explanationVi: "Delete the extra word",
+    verificationStatus: "verified" as const, anchor: { start: 7, end: 11, quote: "this" }, replacement: "",
+  };
+  const result = runFinalConsistency(text, [unchanged, deletion], new Set());
+  assert.equal(result.diagnostics.invalidReplacementCount, 1);
+  assert.ok(result.feedback[0].kind === "language_error");
+  assert.ok(result.feedback[1].kind === "language_error");
+  assert.equal(result.feedback[0].kind === "language_error" ? result.feedback[0].replacement : undefined, undefined);
+  assert.equal(result.feedback[1].kind === "language_error" ? result.feedback[1].replacement : undefined, "");
+});
+
+test("WIA06-T03 category and errorCode mismatch removes incompatible optional code", () => {
+  const text = "I has a book.";
+  const item = {
+    id: "t03", revisionId: "r", status: "open" as const, kind: "language_error" as const,
+    category: "spelling" as const, severity: "minor" as const, explanationVi: "Test",
+    errorCode: "GRAM_SVA", verificationStatus: "verified" as const,
+    anchor: { start: 2, end: 5, quote: "has" }, replacement: "have",
+  };
+  const result = runFinalConsistency(text, [item], new Set());
+  assert.equal(result.diagnostics.taxonomyMismatchCount, 1);
+  assert.ok(result.feedback[0].kind === "language_error");
+  assert.equal(result.feedback[0].kind === "language_error" ? result.feedback[0].errorCode : undefined, undefined);
+});
+
+test("WIA06-T04 revised accepted correction cannot retain unsafe status or unsafe replacement", () => {
+  const text = "I like eatted apples.";
+  const item = {
+    id: "t04", revisionId: "r", status: "open" as const, kind: "language_error" as const,
+    category: "grammar" as const, severity: "minor" as const,
+    errorCode: "GRAM_VERB_FORM", explanationVi: "Động từ complement cần dạng eating.",
+    verificationStatus: "unsafe" as const, anchor: { start: 7, end: 13, quote: "eatted" }, replacement: "eating",
+  };
+  const result = runFinalConsistency(text, [item], new Set());
+  assert.equal(result.diagnostics.verificationStatusMismatchCount, 1);
+  assert.ok(result.feedback[0].kind === "language_error");
+  assert.equal(result.feedback[0].kind === "language_error" ? result.feedback[0].replacement : undefined, undefined);
+  assert.match(result.feedback[0].explanationVi, /thể xác định/u);
+});
+
+test("WIA06-T05 clean English input remains free of final forced language errors", async () => {
+  detectionResponse = { feedback: [], coverage: [] };
+  const result = await assess("I like to eat apples. I have eaten breakfast.");
+  assert.ok(!result.some(item => item.kind === "language_error"));
+});
+
+test("WIA06-T06 clean French input remains free of final forced language errors", async () => {
+  detectionResponse = { feedback: [], coverage: [] };
+  const result = await assess("Hier, elle est allée au marché et elle a acheté des pommes.", "fr");
+  assert.ok(!result.some(item => item.kind === "language_error"));
+});
+
+test("WIA06-T07 cross-sentence temporal fixture preserves independent past edits", () => {
+  const text = "Last weekend, we visited our grandparents. My grandmother cook dinner.";
+  const item = {
+    id: "t07", revisionId: "r", status: "open" as const, kind: "language_error" as const,
+    category: "grammar" as const, severity: "minor" as const, errorCode: "GRAM_TENSE",
+    explanationVi: "Ngữ cảnh cuối tuần trước yêu cầu thì quá khứ.",
+    verificationStatus: "verified" as const,
+    anchor: { start: text.indexOf("cook"), end: text.indexOf("cook") + 4, quote: "cook" },
+    replacement: "cooked",
+  };
+  const result = runFinalConsistency(text, [item], new Set());
+  assert.ok(result.feedback[0].kind === "language_error");
+  assert.equal(result.feedback[0].kind === "language_error" ? result.feedback[0].replacement : undefined, "cooked");
+  assert.equal(result.diagnostics.combinedSimulationFailed, false);
+});
+
+test("WIA06-T08 coordinated atomic correction simulation preserves both edits", () => {
+  const text = "She decided studying harder and improving her writing skills.";
+  const studying = text.indexOf("studying");
+  const improving = text.indexOf("improving");
+  const items = [
+    { id: "t08a", revisionId: "r", status: "open" as const, kind: "language_error" as const, category: "grammar" as const, severity: "minor" as const, explanationVi: "Test", verificationStatus: "verified" as const, anchor: { start: studying, end: studying + 8, quote: "studying" }, replacement: "to study" },
+    { id: "t08b", revisionId: "r", status: "open" as const, kind: "language_error" as const, category: "grammar" as const, severity: "minor" as const, explanationVi: "Test", verificationStatus: "verified" as const, anchor: { start: improving, end: improving + 9, quote: "improving" }, replacement: "improve" },
+  ];
+  const result = runFinalConsistency(text, items, new Set());
+  assert.equal(result.diagnostics.combinedSimulationFailed, false);
+  assert.equal(result.diagnostics.overlapConflictCount, 0);
+  assert.equal(result.feedback.length, 2);
+});
+
+test("WIA06-T09 recovery group cannot be exposed partially after final filtering", () => {
+  const text = "She decided studying harder and improving.";
+  const studying = text.indexOf("studying");
+  const improving = text.indexOf("improving");
+  const recovered = [
+    { id: "g1a", revisionId: "r", status: "open" as const, kind: "language_error" as const, category: "grammar" as const, severity: "minor" as const, explanationVi: "Test", verificationStatus: "unverified" as const, anchor: { start: studying, end: studying + 8, quote: "studying" }, replacement: "to study" },
+  ];
+  const members = new Map([["g1", ["g1a", "g1b"]]]);
+  const result = runFinalConsistency(text, recovered, new Set(["g1a"]), {
+    groupByFeedbackId: new Map([["g1a", "g1"], ["g1b", "g1"]]),
+    membersByGroup: members,
+  });
+  assert.equal(result.feedback.length, 0);
+  assert.equal(result.diagnostics.recoveryGroupIncompleteCount, 1);
+});
+
+test("WIA06-T10 recovered feedback is never promoted to verified", () => {
+  const text = "She go to school.";
+  const item = {
+    id: "t10", revisionId: "r", status: "open" as const, kind: "language_error" as const,
+    category: "grammar" as const, severity: "minor" as const, explanationVi: "Test",
+    verificationStatus: "verified" as const, anchor: { start: 4, end: 6, quote: "go" }, replacement: "goes",
+  };
+  const result = runFinalConsistency(text, [item], new Set(["t10"]));
+  assert.ok(result.feedback[0].kind === "language_error");
+  assert.equal(result.feedback[0].kind === "language_error" ? result.feedback[0].verificationStatus : undefined, "unverified");
+  assert.equal(result.diagnostics.verificationStatusMismatchCount, 1);
+});
+
+test("WIA06-T11 unsafe correction cannot expose replacement or references", () => {
+  const text = "She go to school.";
+  const item = {
+    id: "t11", revisionId: "r", status: "open" as const, kind: "language_error" as const,
+    category: "grammar" as const, severity: "minor" as const, explanationVi: "Test",
+    verificationStatus: "unsafe" as const, anchor: { start: 4, end: 6, quote: "go" }, replacement: "goes",
+    references: [{ entryId: "writing:en:sva", version: 1 }],
+  };
+  const result = runFinalConsistency(text, [item], new Set());
+  assert.ok(result.feedback[0].kind === "language_error");
+  assert.equal(result.feedback[0].kind === "language_error" ? result.feedback[0].replacement : undefined, undefined);
+  assert.equal(result.feedback[0].kind === "language_error" ? result.feedback[0].references : undefined, undefined);
+});
+
+test("WIA06-T12 provider failure preserves eligible unverified feedback", async () => {
+  verificationError = new Error("Provider unavailable");
+  const result = await assess();
+  assert.ok(result.every(item => item.kind !== "language_error" || item.verificationStatus === "unverified"));
+});
+
+test("WIA06-T13 grounded rejected candidate cannot be resurrected", () => {
+  const text = "She go to school.";
+  const rejected = {
+    id: "t13", revisionId: "r", status: "open" as const, kind: "language_error" as const,
+    category: "grammar" as const, severity: "minor" as const, explanationVi: "Rejected",
+  };
+  const final = runFinalConsistency(text, [rejected], new Set());
+  assert.equal(final.feedback.length, 1);
+  assert.equal(final.feedback[0].id, "t13");
+});
+
+test("WIA06-T14 final feedback preserves identity and deterministic ordering", () => {
+  const text = "She go and tell.";
+  const itemA = {
+    id: "b", revisionId: "r", status: "open" as const, kind: "language_error" as const,
+    category: "grammar" as const, severity: "minor" as const, explanationVi: "Test",
+    verificationStatus: "verified" as const, anchor: { start: 4, end: 6, quote: "go" }, replacement: "goes",
+  };
+  const itemB = {
+    id: "a", revisionId: "r", status: "open" as const, kind: "language_error" as const,
+    category: "grammar" as const, severity: "minor" as const, explanationVi: "Test",
+    verificationStatus: "verified" as const, anchor: { start: 11, end: 15, quote: "tell" }, replacement: "tells",
+  };
+  const result = runFinalConsistency(text, [itemA, itemB], new Set());
+  assert.deepEqual(result.feedback.map(item => item.id), ["b", "a"]);
+});
+
+test("WIA06-T15 production integration keeps two logical LLM calls", async () => {
+  detectionResponse = { feedback: [], coverage: [] };
+  process.env.WRITING_SECONDARY_DETECTION_ENABLED = "true";
+  const result = await assess("I like to eat apples.");
+  assert.equal(generateCalls, 2);
+  assert.equal(result.some(item => item.kind === "language_error"), false);
+});
+
+test("WIA06-FIX complete recovery group loses actionability when one member becomes unsafe", () => {
+  const text = "She decided studying harder and improving her skills.";
+  const studying = text.indexOf("studying");
+  const improving = text.indexOf("improving");
+  const items: import("../lib/writing/types").WritingFeedback[] = [
+    { id: "f1", revisionId: "r", status: "open", kind: "language_error", category: "grammar", severity: "minor", explanationVi: "Test", verificationStatus: "unsafe", anchor: { start: studying, end: studying + 8, quote: "studying" }, replacement: "to study" },
+    { id: "f2", revisionId: "r", status: "open", kind: "language_error", category: "grammar", severity: "minor", explanationVi: "Test", verificationStatus: "unverified", anchor: { start: improving, end: improving + 9, quote: "improving" }, replacement: "improve" },
+  ];
+  const result = runFinalConsistency(text, items, new Set(["f1", "f2"]), {
+    groupByFeedbackId: new Map([["f1", "g"], ["f2", "g"]]),
+    membersByGroup: new Map([["g", ["f1", "f2"]]]),
+  });
+  assert.equal(result.feedback.length, 0);
+  assert.equal(result.diagnostics.recoveryGroupIncompleteCount, 1);
+});
+
+test("WIA06-FIX complete recovery group loses actionability when one member anchor is invalid", () => {
+  const text = "She decided studying and improving.";
+  const improving = text.indexOf("improving");
+  const items: import("../lib/writing/types").WritingFeedback[] = [
+    { id: "f1", revisionId: "r", status: "open", kind: "language_error", category: "grammar", severity: "minor", explanationVi: "Test", verificationStatus: "unverified", anchor: { start: 999, end: 1002, quote: "bad" }, replacement: "to study" },
+    { id: "f2", revisionId: "r", status: "open", kind: "language_error", category: "grammar", severity: "minor", explanationVi: "Test", verificationStatus: "unverified", anchor: { start: improving, end: improving + 9, quote: "improving" }, replacement: "improve" },
+  ];
+  const result = runFinalConsistency(text, items, new Set(["f1", "f2"]), {
+    groupByFeedbackId: new Map([["f1", "g"], ["f2", "g"]]),
+    membersByGroup: new Map([["g", ["f1", "f2"]]]),
+  });
+  assert.equal(result.feedback.length, 0);
+  assert.equal(result.diagnostics.recoveryGroupIncompleteCount, 1);
+  assert.equal(result.diagnostics.invalidAnchorCount, 1);
+});
+
+test("WIA06-FIX valid complete recovery group remains actionable", () => {
+  const text = "She decided studying harder and improving.";
+  const studying = text.indexOf("studying");
+  const improving = text.indexOf("improving");
+  const items: import("../lib/writing/types").WritingFeedback[] = [
+    { id: "f1", revisionId: "r", status: "open", kind: "language_error", category: "grammar", severity: "minor", explanationVi: "Test", verificationStatus: "unverified", anchor: { start: studying, end: studying + 8, quote: "studying" }, replacement: "to study" },
+    { id: "f2", revisionId: "r", status: "open", kind: "language_error", category: "grammar", severity: "minor", explanationVi: "Test", verificationStatus: "unverified", anchor: { start: improving, end: improving + 9, quote: "improving" }, replacement: "improve" },
+  ];
+  const result = runFinalConsistency(text, items, new Set(["f1", "f2"]), {
+    groupByFeedbackId: new Map([["f1", "g"], ["f2", "g"]]),
+    membersByGroup: new Map([["g", ["f1", "f2"]]]),
+  });
+  assert.equal(result.feedback.length, 2);
+  assert.equal(result.diagnostics.recoveryGroupIncompleteCount, 0);
+});
+
+test("WIA06-FIX independent correction survives rejection of unrelated recovery group", () => {
+  const text = "She go to school and she studying.";
+  const go = text.indexOf("go");
+  const studying = text.indexOf("studying");
+  const items: import("../lib/writing/types").WritingFeedback[] = [
+    { id: "independent", revisionId: "r", status: "open", kind: "language_error", category: "grammar", severity: "minor", explanationVi: "Test", verificationStatus: "verified", anchor: { start: go, end: go + 2, quote: "go" }, replacement: "goes" },
+    { id: "g1", revisionId: "r", status: "open", kind: "language_error", category: "grammar", severity: "minor", explanationVi: "Test", verificationStatus: "unsafe", anchor: { start: studying, end: studying + 8, quote: "studying" }, replacement: "study" },
+  ];
+  const result = runFinalConsistency(text, items, new Set(["g1"]), {
+    groupByFeedbackId: new Map([["g1", "g"]]),
+    membersByGroup: new Map([["g", ["g1", "g2"]]]),
+  });
+  assert.equal(result.feedback.some(item => item.id === "independent"), true);
+  assert.equal(result.feedback.some(item => item.id === "g1"), false);
+  assert.equal(result.diagnostics.recoveryGroupIncompleteCount, 1);
+});
+
+test("WIA06-FIX unsafe feedback without replacement still removes references", () => {
+  const text = "She go to school.";
+  const item: import("../lib/writing/types").WritingFeedback = {
+    id: "unsafe", revisionId: "r", status: "open", kind: "language_error",
+    category: "grammar", severity: "minor", explanationVi: "Old explanation",
+    verificationStatus: "unsafe", anchor: { start: 4, end: 6, quote: "go" },
+    references: [{ entryId: "writing:en:sva", version: 1 }],
+  };
+  const result = runFinalConsistency(text, [item], new Set());
+  assert.ok(result.feedback[0].kind === "language_error");
+  assert.equal(result.feedback[0].kind === "language_error" ? result.feedback[0].replacement : undefined, undefined);
+  assert.equal(result.feedback[0].kind === "language_error" ? result.feedback[0].references : undefined, undefined);
+  assert.match(result.feedback[0].explanationVi, /thể xác định/u);
+});
+
+test("WIA06-FIX revision explanation path preserves revised replacement metadata", async () => {
+  const text = "I like eatted apples.";
+  detectionResponse = { feedback: [{ kind: "language_error", sentenceId: "s1", category: "grammar", errorCode: "GRAM_VERB_FORM", quote: "eatted", replacement: "eaten", severity: "minor", explanationVi: "Dạng quá khứ của động từ." }], coverage: [] };
+  verificationResponse = (input: unknown) => {
+    const candidates = input && typeof input === "object" && "candidates" in input ? input.candidates as TestCandidate[] : [];
+    return {
+      verifications: candidates.map(({ feedbackId, sentenceId }) => ({
+        feedbackId, sentenceId,
+        correction: { verdict: "revised", analysis: confirmedCorrection().analysis, evidenceQuote: text, reasonCode: "SEMANTIC_MISMATCH", reasonVi: "Cấu trúc like needs a gerund or infinitive.", revision: { replacement: "eating", category: "grammar", errorCode: "GRAM_VERB_FORM", explanationVi: "Sau like, dạng eating phù hợp với động từ complement." } },
+        references: [],
+      }))
+    };
+  };
+  const feedback = await assess(text);
+  assert.equal(feedback.length, 1);
+  assert.ok(feedback[0].kind === "language_error");
+  assert.equal(feedback[0].kind === "language_error" ? feedback[0].replacement : undefined, "eating");
+  assert.match(feedback[0].explanationVi, /eating|complement|like/u);
+});
+
+test("WIA06-FIX incomplete recovery group is not split by final budget truncation", () => {
+  const items: import("../lib/writing/types").WritingFeedback[] = [
+    { id: "g1", revisionId: "r", status: "open", kind: "language_error", category: "grammar", severity: "minor", explanationVi: "Test", verificationStatus: "unverified", anchor: { start: 4, end: 8, quote: "test" }, replacement: "tested" },
+    { id: "g2", revisionId: "r", status: "open", kind: "language_error", category: "grammar", severity: "minor", explanationVi: "Test", verificationStatus: "unverified", anchor: { start: 10, end: 14, quote: "more" }, replacement: "other" },
+    { id: "independent", revisionId: "r", status: "open", kind: "language_error", category: "grammar", severity: "minor", explanationVi: "Test", verificationStatus: "verified", anchor: { start: 20, end: 22, quote: "ok" }, replacement: "okay" },
+  ];
+  const metadata = {
+    groupByFeedbackId: new Map([["g1", "g"], ["g2", "g"]]),
+    membersByGroup: new Map([["g", ["g1", "g2"]]]),
+  };
+  const limited = limitFinalFeedbackByGroups(items, 1, metadata);
+  assert.equal(limited.length, 1);
+  assert.equal(limited[0].id, "independent");
+});
+
+test("WIA06-FIX complete recovery group remains intact at exact final budget", () => {
+  const items: import("../lib/writing/types").WritingFeedback[] = [
+    { id: "g1", revisionId: "r", status: "open", kind: "language_error", category: "grammar", severity: "minor", explanationVi: "Test", verificationStatus: "unverified", anchor: { start: 4, end: 8, quote: "test" }, replacement: "tested" },
+    { id: "g2", revisionId: "r", status: "open", kind: "language_error", category: "grammar", severity: "minor", explanationVi: "Test", verificationStatus: "unverified", anchor: { start: 10, end: 14, quote: "more" }, replacement: "other" },
+  ];
+  const metadata = {
+    groupByFeedbackId: new Map([["g1", "g"], ["g2", "g"]]),
+    membersByGroup: new Map([["g", ["g1", "g2"]]]),
+  };
+  assert.deepEqual(
+    limitFinalFeedbackByGroups(items, 2, metadata).map(item => item.id),
+    ["g1", "g2"],
+  );
+});
+
+
+test("KGV03 shares bounded detection knowledge with verification independently of recovery", async () => {
+  process.env.WRITING_KNOWLEDGE_FIRST_ENABLED = "true";
+  const rule = { ...knowledgeFixture(), errorCode: "GRAM_SVA" };
+  knowledgeResult = async () => ({ status: "found", knowledgeRules: [rule] });
+  await assess();
+  const payload = verificationInput as {
+    knowledgeRules: CompactWritingRule[];
+    sharedReferenceIds?: string[];
+    referenceDictionary: Record<string, CompactWritingRule>;
+  };
+  assert.deepEqual([...payload.knowledgeRules, ...(payload.sharedReferenceIds ?? []).map(id => payload.referenceDictionary[id])], [rule]);
+  assert.equal(knowledgeCalls, 1);
+  assert.equal(generateCalls, 2);
+  assert.equal(Object.hasOwn(verificationInput as object, "focusRanges"), false);
+});
+
+test("KGV03 preserves rule classification metadata in dictionary and resolution", () => {
+  const rule: WritingRuleReference = { ...ruleReference("writing:en:kgv03"), language: "en", level: "A1", category: "grammar", errorCode: "GRAM_SVA" };
+  const { dictionary } = buildReferenceDictionary([{ feedbackId: "f1", references: [rule] }]);
+  for (const value of [dictionary.r1, resolveReferenceDictionaryIds(["r1"], dictionary)[0]]) {
+    assert.equal(value.category, "grammar");
+    assert.equal(value.errorCode, "GRAM_SVA");
+    assert.equal(value.language, "en");
+    assert.equal(value.level, "A1");
+  }
+});
+
+test("KGV05 shared cross-category shortlist distinguishes governing context", async () => {
+  process.env.WRITING_KNOWLEDGE_FIRST_ENABLED = "true";
+  const relevant = { ...knowledgeFixture(), entryId: "writing:en:complement", errorCode: "GRAM_VERB_FORM", examples: [{ incorrect: "like eatting", corrected: "like eating" }] };
+  const competing = { ...relevant, entryId: "writing:en:perfect", examples: [{ incorrect: "have eatting", corrected: "have eaten" }] };
+  knowledgeResult = async () => ({ status: "found", knowledgeRules: [competing, relevant] });
+  await assess();
+  const payload = verificationInput as { candidates: Array<{ references: Array<{ entryId: string }> }> };
+  assert.ok(payload.candidates.some(candidate => candidate.references.some(ref => ref.entryId === relevant.entryId)));
+  assert.ok(payload.candidates.every(candidate => candidate.references.every(ref => ref.entryId !== competing.entryId)));
+  assert.equal(generateCalls, 2);
+  assert.equal(knowledgeCalls, 1);
+});
+
+test("KGV07 revised classification reconciles only compatible cited candidate rules", async () => {
+  const text = "I like eatted apples.";
+  const good = { ...ruleReference("writing:en:complement"), language: "en" as const, category: "grammar" as const, errorCode: "GRAM_VERB_FORM" };
+  const bad = { ...ruleReference("writing:en:spelling"), language: "en" as const, category: "spelling" as const };
+  const legacy = ruleReference("writing:en:legacy-unclassified");
+  const wrongCode = { ...good, entryId: "writing:en:wrong-code", errorCode: "GRAM_TENSE" };
+  retrieve = async () => [good, bad, legacy, wrongCode];
+  detectionResponse = { feedback: [{ kind: "language_error", sentenceId: "s1", category: "spelling", quote: "eatted", replacement: "eaten", severity: "minor", explanationVi: "Sai chính tả." }], coverage: [] };
+  verificationResponse = (input: unknown) => ({ verifications: candidatesFrom(input).map(({ feedbackId, sentenceId }) => ({ feedbackId, sentenceId, correction: { verdict: "revised", analysis: confirmedCorrection().analysis, evidenceQuote: text, reasonCode: "CATEGORY_MISMATCH", reasonVi: "Sau like cần dạng động từ phù hợp.", revision: { replacement: "eating", category: "grammar", errorCode: "GRAM_VERB_FORM", explanationVi: "Sau like có thể dùng eating hoặc to eat." } }, references: [good, bad, legacy, wrongCode].map(({ entryId, version }) => ({ entryId, version, verdict: "relevant" })) })) });
+  const result = await assess(text);
+  assert.equal(result.length, 1);
+  const item = result[0];
+  assert.ok(item.kind === "language_error");
+  assert.equal(item.category, "grammar");
+  assert.equal(item.replacement, "eating");
+  assert.equal(item.verificationStatus, "verified");
+  assert.deepEqual(item.references, [{ entryId: good.entryId, version: good.version }]);
+  assert.match(item.explanationVi, /eating/);
+  assert.equal(generateCalls, 2);
+});
+
+
+test("KGV09 shares identical dictionary knowledge without duplicating rule content", async () => {
+  process.env.WRITING_KNOWLEDGE_FIRST_ENABLED = "true";
+  const rule = { ...knowledgeFixture(), errorCode: "GRAM_SVA" };
+  knowledgeResult = async () => ({ status: "found", knowledgeRules: [rule] });
+  retrieve = async () => [{ ...rule, source: "metadata" }];
+  await assess();
+  const payload = verificationInput as { knowledgeRules: CompactWritingRule[]; sharedReferenceIds: string[]; referenceDictionary: Record<string, CompactWritingRule> };
+  assert.deepEqual(payload.knowledgeRules, []);
+  assert.equal(payload.sharedReferenceIds.length, 1);
+  assert.deepEqual(payload.referenceDictionary[payload.sharedReferenceIds[0]], rule);
+  assert.equal(generateCalls, 2);
+});
+
+test("KGV09 preserves shared rules with additional examples", async () => {
+  process.env.WRITING_KNOWLEDGE_FIRST_ENABLED = "true";
+  const rule = { ...knowledgeFixture(), errorCode: "GRAM_SVA", examples: [...knowledgeFixture().examples, { incorrect: "She go", corrected: "She goes" }] };
+  knowledgeResult = async () => ({ status: "found", knowledgeRules: [rule] });
+  retrieve = async () => [{ ...rule, source: "metadata" }];
+  await assess();
+  const payload = verificationInput as { knowledgeRules: CompactWritingRule[]; sharedReferenceIds?: string[] };
+  assert.deepEqual(payload.knowledgeRules, [rule]);
+  assert.equal(payload.sharedReferenceIds?.length ?? 0, 0);
+  assert.equal(generateCalls, 2);
 });
