@@ -1,9 +1,9 @@
 import "server-only";
 import { generateJSON } from "@/lib/ai/provider";
-import { assessLLMFirst, type Generate } from "../experimental/llm-first";
+import { assessLLMFirst, type Generate } from "../llm-first/assessment";
 import { retrieveWritingKnowledgeContext } from "../rule-search";
 import type { AssessmentContext } from "./assessment-context";
-import { projectLFA } from "../experimental/lfa-projection";
+import { projectLFA } from "../llm-first/projection";
 import type { WritingFeedback } from "../types";
 
 export async function runLLMFirstProduction(context: AssessmentContext): Promise<WritingFeedback[]> {

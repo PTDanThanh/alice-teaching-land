@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseAssessment, assessLLMFirst, type Generate } from '../lib/writing/experimental/llm-first';
+import { parseAssessment, assessLLMFirst, type Generate } from '../lib/writing/llm-first/assessment';
 const text = 'Yesterday, she forgetted her homewrok.';
 const edit = (quote: string, replacement: string) => ({quote,replacement,category:'grammar',explanationVi:'Sửa lỗi trong câu.'});
 const full = {correctedText:'Yesterday, she forgot her homework.',feedback:[edit('forgetted','forgot'),{...edit('homewrok','homework'),category:'spelling'}]};
@@ -19,10 +19,10 @@ test('primary failure permits independent Gemini assessment',async()=>{let calls
 test('edits-only response constructs corrected text on backend',()=>assert.equal(parseAssessment(text,{feedback:full.feedback}).correctedText,full.correctedText));
 test('Gemini primary uses Groq for review',async()=>{const calls:string[]=[];const generate:Generate=async(_s,_d,v,p)=>{calls.push(p!);return {provider:p!,value:v(full)};};await assessLLMFirst({text,language:'en',level:'A1'},generate,'review',[],'gemini');assert.deepEqual(calls,['gemini','groq']);});
 test('budget rejects whole dependent batch instead of truncating',async()=>{const generate:Generate=async(_s,_d,v,p)=>({provider:p!,value:v(full)});await assert.rejects(assessLLMFirst({text,language:'en',level:'A1',maxCorrections:1},generate,'direct'),/LFA_FEEDBACK_BUDGET/);});
-import { projectLFA } from '../lib/writing/experimental/lfa-projection';
+import { projectLFA } from '../lib/writing/llm-first/projection';
 test('single-model result is assessed, not verified, and retains exact anchor',()=>{const result=projectLFA({...parseAssessment(text,full),providers:['gemini'],logicalCalls:2,outcome:'independent'},'revision');assert.equal(result.length,2);const f=result[0];assert.equal(f.kind,'language_error');if(f.kind==='language_error'){assert.equal(f.verificationStatus,'assessed');assert.equal(text.slice(f.anchor!.start,f.anchor!.end),f.anchor!.quote);}});
 
-import { recoverReview } from '../lib/writing/experimental/llm-first';
+import { recoverReview } from '../lib/writing/llm-first/assessment';
 test('sentence scoped repeated quote resolves without guessing',()=>{
   const r=parseAssessment('I go home. She go home.',{feedback:[{...edit('go','goes'),sentenceId:'s2'}]});
   assert.equal(r.correctedText,'I go home. She goes home.');
@@ -55,4 +55,16 @@ test('task feedback separate from language edits and projected without anchor',a
  const input={text:'She enjoys swimming and dancing.',language:'en' as const,level:'A1',assignment:'Write about your day',criteria:[{id:'daily',description:'Describe daily activities'}]};
  const generate:Generate=async(_s,d,v,p)=>{assert.equal('assignment' in (d as object),false);return {provider:p!,value:v({feedback:[],taskFeedback:[{criterionId:'daily',explanationVi:'Thiếu thông tin.',suggestionVi:'Bổ sung hoạt động.'},{criterionId:'unknown',explanationVi:'x',suggestionVi:'y'}]})};};
  const r=await assessLLMFirst(input,generate,'review');assert.equal(r.correctedText,input.text);assert.equal(r.feedback.length,0);const projected=projectLFA(r,'revision');assert.equal(projected.length,1);assert.equal(projected[0].kind,'prompt_requirement');assert.equal('anchor' in projected[0],false);
+});
+
+import { MAX_WRITING_FEEDBACK } from '../lib/writing/types';
+import { MAX_WRITING_FEEDBACK as legacyFeedbackLimit } from '../lib/writing/detection-contract';
+test('shared feedback limit preserves legacy export and LFA envelope boundary', () => {
+  assert.equal(MAX_WRITING_FEEDBACK, 20);
+  assert.equal(legacyFeedbackLimit, MAX_WRITING_FEEDBACK);
+  const words = Array.from({length: MAX_WRITING_FEEDBACK + 1}, (_, i) => `word${i}x`);
+  const source = words.join(' ');
+  const feedback = words.map(word => edit(word, `${word}y`));
+  assert.equal(parseAssessment(source, {feedback: feedback.slice(0, MAX_WRITING_FEEDBACK)}).feedback.length, MAX_WRITING_FEEDBACK);
+  assert.throws(() => parseAssessment(source, {feedback}), /LFA_INVALID_ENVELOPE/);
 });

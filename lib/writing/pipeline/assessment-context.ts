@@ -7,7 +7,7 @@ import {
   WRITING_INSTRUCTIONS_CRITERION,
   WRITING_WORD_LIMIT_CRITERION,
 } from "../types";
-import { MAX_WRITING_FEEDBACK } from "../detection-contract";
+import { MAX_WRITING_FEEDBACK } from "../types";
 
 export type AssessmentSnapshot = Omit<WritingPromptSnapshot, "promptId">;
 

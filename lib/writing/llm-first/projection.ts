@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import type { Result } from "./llm-first";
+import type { Result } from "./assessment";
 import type { WritingFeedback } from "../types";
 export function projectLFA(result: Result, revisionId: string): WritingFeedback[] {
   const language: WritingFeedback[] = result.feedback.map(({ start, end, quote, replacement, category, explanationVi }) => ({

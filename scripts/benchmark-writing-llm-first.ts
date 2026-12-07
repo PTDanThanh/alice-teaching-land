@@ -1,5 +1,5 @@
 import { generateJSON } from '../lib/ai/provider';
-import { assessLLMFirst, reviewLLMFirst, parseAssessment, instructions, type Generate, type Input } from '../lib/writing/experimental/llm-first';
+import { assessLLMFirst, reviewLLMFirst, parseAssessment, instructions, type Generate, type Input } from '../lib/writing/llm-first/assessment';
 const generate: Generate = async (system, data, validate, provider) => {
   const env = { ...process.env, AI_WRITING_ASSESSMENT_PRIMARY: provider, AI_WRITING_ASSESSMENT_FALLBACK: provider };
   return generateJSON('writing-assessment', system, data, raw => {

@@ -8,6 +8,7 @@ export const WRITING_VERIFICATION_STATUSES = ["verified", "unverified", "unsafe"
 export const WRITING_COACH_ROLES = ["learner", "assistant"] as const;
 export const WRITING_INSTRUCTIONS_CRITERION = "assignment";
 export const WRITING_WORD_LIMIT_CRITERION = "word_limit";
+export const MAX_WRITING_FEEDBACK = 20;
 export const WRITING_CONTENT_HTML_LIMIT = 80_000;
 
 export type WritingLanguage = (typeof WRITING_LANGUAGES)[number];

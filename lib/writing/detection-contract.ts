@@ -1,7 +1,8 @@
 import type { WritingLanguage } from "./types";
 import type { WritingSentence } from "./preprocess";
 
-export const MAX_WRITING_FEEDBACK = 20;
+import { MAX_WRITING_FEEDBACK } from "./types";
+export { MAX_WRITING_FEEDBACK } from "./types";
 
 export type DetectionCoverage = {
   sentenceId: string;

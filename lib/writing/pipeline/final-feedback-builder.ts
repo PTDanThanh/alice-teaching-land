@@ -7,7 +7,7 @@ import type { ValidatedFeedback } from "../feedback-processing";
 import type { VerificationCounts } from "../verify-feedback";
 import type { RetrievalDiagnostic } from "./candidate-lifecycle";
 import type { AssessmentContext } from "./assessment-context";
-import { MAX_WRITING_FEEDBACK } from "../detection-contract";
+import { MAX_WRITING_FEEDBACK } from "../types";
 
 export type FinalFeedbackResult = {
   feedback: WritingFeedback[];
