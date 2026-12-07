@@ -51,7 +51,7 @@ function FeedbackList({ feedback, revisionId, assessmentStatus }: {
     });
   }, [assessmentStatus, feedback.length, revisionId]);
 
-  const visibleFeedback = feedback.filter(item => item.kind !== "language_error" || item.verificationStatus === "verified");
+  const visibleFeedback = feedback.filter(item => item.kind !== "language_error" || (item.verificationStatus === "verified" || item.verificationStatus === "assessed"));
   return <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-5" aria-label="Phản hồi AI">
     <h2 className="font-semibold">Nhận xét bài viết</h2>
     {!visibleFeedback.length && <p className="text-slate-600">Chưa có nhận xét AI cho lần kiểm tra này.</p>}

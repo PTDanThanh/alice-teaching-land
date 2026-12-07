@@ -87,7 +87,7 @@ export function buildWritingHighlights(
   const decorations: Decoration[] = [];
   for (const item of feedback) {
     if (item.kind !== "language_error") continue;
-    if (item.verificationStatus !== "verified") continue;
+    if (item.verificationStatus !== "verified" && item.verificationStatus !== "assessed") continue;
     if (!item.anchor) continue;
     const range = mapWritingAnchor(doc, sourceText, item.anchor);
     if (!range) continue;

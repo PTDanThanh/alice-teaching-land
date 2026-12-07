@@ -149,7 +149,18 @@ test("UWI03 phase 4 rejects duplicate and unknown outcome IDs before committing"
 });
 
 import { parseUnifiedDecision } from "../lib/writing/contracts/verification-contract";
-const decisionIdentity = { candidateId: "c1", sentenceId: "s1" };
+const decisionSemanticReview = {
+  grammar: "pass" as const,
+  meaning: "pass" as const,
+  scope: "pass" as const,
+  completeness: "pass" as const,
+  participants: "preserved" as const,
+  polarity: "preserved" as const,
+  actions: "preserved" as const,
+  intent: "preserved" as const,
+  reasonVi: "The correction preserves the original participants and intent.",
+};
+const decisionIdentity = { candidateId: "c1", sentenceId: "s1", semanticReview: decisionSemanticReview };
 const decisionEvidence = { ...anchor, reasonVi: "Evidence for the selected occurrence" };
 test("UWI04 phase 1 distinguishes accepted, revised, no-error and unresolved decisions", () => {
   const accept = { ...decisionIdentity, kind: "accept", hypothesisId: "h1", evidence: decisionEvidence };
@@ -167,6 +178,10 @@ test("UWI04 phase 1 rejects contradictory or malformed decisions without treatin
   const accept = { ...decisionIdentity, kind: "accept", hypothesisId: "h1", evidence: decisionEvidence };
   for (const value of [null, { ...accept, hypothesisId: "" }, { ...accept, evidence: undefined },
     { ...accept, revision: {} }, { ...accept, kind: "no_error" }, { ...accept, kind: "provider_unavailable" },
+    { ...accept, semanticReview: undefined },
+    { ...accept, semanticReview: { ...decisionSemanticReview, meaning: "fail" } },
+    ...(["participants", "polarity", "actions", "intent"] as const)
+      .map(field => ({ ...accept, semanticReview: { ...decisionSemanticReview, [field]: "changed" } })),
     { ...accept, kind: "unresolved", reason: "incorrect_correction" },
     { ...accept, evidence: { ...decisionEvidence, end: 99 } },
     { ...accept, kind: "revise", revision: { anchor, replacement: "eating", category: "grammar", errorCode: "SPELL_TYPO", explanationVi: "Wrong code" } }]) {
@@ -307,4 +322,313 @@ test("UWI06 final correction identity includes explanation and exact anchor",()=
   assert.equal(sameKnowledgeCorrection(knowledgeFeedback,knowledgeFeedback),true);
   assert.equal(sameKnowledgeCorrection({...knowledgeFeedback,explanationVi:"Changed"},knowledgeFeedback),false);
   assert.equal(sameKnowledgeCorrection({...knowledgeFeedback,replacement:"eaten"},knowledgeFeedback),false);
+});
+
+import { summarizePipelineAudit } from "../lib/writing/pipeline/pipeline-audit";
+test("UWI07 audit separates resolver suppression from final and UI losses", () => {
+  const registry = new CandidateRegistry(text);
+  registry.register("c1", "s1", anchor, [a]);
+  registry.resolve("c1", {kind:"suppressed", reason:"dependent_corrections"});
+  const audit = summarizePipelineAudit(registry, [], []);
+  assert.equal(audit.resolutions["suppressed:dependent_corrections"], 1);
+  assert.equal(audit.visibleLanguageCount, 0);
+  assert.equal(audit.removedAfterResolution, 0);
+});
+
+import { prepareNativeDecisions } from "../lib/writing/contracts/verification-contract";
+test("UWI07 unique evidence quote resolves server-side offsets", () => {
+  const r = new CandidateRegistry(text); r.register("c1","s1",anchor,[a]);
+  const raw = [{...decisionIdentity,kind:"accept",hypothesisId:"h1",evidence:{quote:anchor.quote,reasonVi:decisionEvidence.reasonVi}}];
+  const p = prepareNativeDecisions(raw,r,text,decisionSentences);
+  assert.equal(p.diagnostics.grounded_decision,1);
+  assert.equal(readUnifiedDecisionBatch(p.records,r,text,decisionSentences).length,1);
+});
+test("UWI07 explicit wrong offsets are not repaired", () => {
+  const r = new CandidateRegistry(text); r.register("c1","s1",anchor,[a]);
+  const p = prepareNativeDecisions([{...decisionIdentity,kind:"accept",hypothesisId:"h1",evidence:{...decisionEvidence,start:0,end:6}}],r,text,decisionSentences);
+  assert.equal(p.diagnostics.invalid_grounding,1);
+});
+test("UWI-07C-01 accepts quote-only decisions and derives a unique candidate identity", () => {
+  const registry = new CandidateRegistry(text);
+  registry.register("c1", "s1", anchor, [a]);
+  const prepared = prepareNativeDecisions([{
+    kind: "no_error",
+    evidence: { quote: anchor.quote, reasonVi: "The exact source phrase is grammatically acceptable." },
+  }], registry, text, decisionSentences);
+  assert.equal(prepared.diagnostics.inferred_candidate_identity, 1);
+  assert.equal(prepared.diagnostics.inferred_sentence_identity, 1);
+  assert.equal(prepared.diagnostics.inferred_evidence_offsets, 1);
+  assert.equal(prepared.diagnostics.grounded_decision, 1);
+  assert.deepEqual(prepared.rejections, []);
+  assert.equal(readUnifiedDecisionBatch(prepared.records, registry, text, decisionSentences)[0]?.kind, "no_error");
+});
+test("UWI-07C-01 derives unambiguous accept provenance but rejects competing hypotheses", () => {
+  const semanticReview = {
+    passed: true,
+    reasonVi: "The correction preserves the original participants and intent.",
+  };
+  const uniqueRegistry = new CandidateRegistry(text);
+  uniqueRegistry.register("c1", "s1", anchor, [a]);
+  const unique = prepareNativeDecisions([{
+    candidateId: "c1",
+    kind: "accept",
+    evidence: { quote: anchor.quote, reasonVi: "The exact candidate phrase is grounded." },
+    semanticReview,
+  }], uniqueRegistry, text, decisionSentences);
+  assert.equal(unique.diagnostics.inferred_accept_provenance, 1);
+  assert.equal(readUnifiedDecisionBatch(unique.records, uniqueRegistry, text, decisionSentences)[0]?.kind, "accept");
+
+  const competingRegistry = new CandidateRegistry(text);
+  competingRegistry.register("c1", "s1", anchor, [
+    a,
+    { ...a, id: "h2", replacement: "to eat", category: "grammar" },
+  ]);
+  const competing = prepareNativeDecisions([{
+    candidateId: "c1",
+    kind: "accept",
+    evidence: { quote: anchor.quote, reasonVi: "The exact candidate phrase is grounded." },
+    semanticReview,
+  }], competingRegistry, text, decisionSentences);
+  assert.ok(competing.rejections.some(rejection =>
+    rejection.field === "hypothesisId" && rejection.reason === "ambiguous_hypothesis",
+  ));
+  assert.equal(readUnifiedDecisionBatch(competing.records, competingRegistry, text, decisionSentences).length, 0);
+});
+test("UWI-07C-01 infers provenance and fans one complete quote-only revision out to changed candidates", () => {
+  const source = "She decided studying harder and improving her writing skills.";
+  const corrected = "She decided to study harder and improve her writing skills.";
+  const sentence = [{ sentenceId: "s1", start: 0, end: source.length }];
+  const firstAnchor = { start: source.indexOf("studying"), end: source.indexOf("studying") + "studying".length, quote: "studying" };
+  const secondAnchor = { start: source.indexOf("improving"), end: source.indexOf("improving") + "improving".length, quote: "improving" };
+  const registry = new CandidateRegistry(source);
+  registry.register("c1", "s1", firstAnchor, [{
+    ...a, id: "h1", anchor: firstAnchor, replacement: "to study", category: "grammar",
+  }]);
+  registry.register("c2", "s1", secondAnchor, [{
+    ...a, id: "h2", anchor: secondAnchor, replacement: "improve", category: "grammar",
+  }]);
+  const prepared = prepareNativeDecisions({
+    decisions: [{
+      candidateId: "c1",
+      kind: "revise",
+      evidence: { quote: source, reasonVi: "The full source span grounds the dependent corrections." },
+      semanticReview: { passed: true, reasonVi: "Both coordinated actions and the original intent are preserved." },
+      revision: {
+        quote: source,
+        replacement: corrected,
+        explanationVi: "The coordinated verb forms are corrected together.",
+      },
+    }],
+  }, registry, source, sentence);
+  assert.deepEqual(prepared.rejections, []);
+  assert.equal(prepared.diagnostics.inferred_sentence_identity, 1);
+  assert.equal(prepared.diagnostics.inferred_evidence_offsets, 1);
+  assert.equal(prepared.diagnostics.inferred_revision_anchor_offsets, 1);
+  assert.equal(prepared.diagnostics.inferred_revision_provenance, 1);
+  assert.equal(prepared.diagnostics.expanded_revision_member, 1);
+  const decisions = readUnifiedDecisionBatch(prepared.records, registry, source, sentence);
+  assert.deepEqual(decisions.map(decision => decision.candidateId), ["c1", "c2"]);
+  const plan = planUnifiedResolutions(registry, source, sentence, prepared.records, () => true);
+  commitUnifiedResolutions(registry, plan);
+  const feedback = projectUnifiedFeedback(registry, [
+    { id: "c1", revisionId: "r1", status: "open", kind: "language_error", category: "grammar", severity: "minor", explanationVi: "Test", anchor: firstAnchor, replacement: "to study" },
+    { id: "c2", revisionId: "r1", status: "open", kind: "language_error", category: "grammar", severity: "minor", explanationVi: "Test", anchor: secondAnchor, replacement: "improve" },
+  ]);
+  assert.equal(feedback.length, 1);
+  const correction = feedback[0];
+  assert.ok(correction?.kind === "language_error" && correction.anchor && correction.replacement !== undefined);
+  assert.equal(source.slice(0, correction.anchor.start) + correction.replacement +
+    source.slice(correction.anchor.end), corrected);
+});
+test("UWI-07C-01 reports exact contract field and reason without accepting failed semantic review", () => {
+  const registry = new CandidateRegistry(text);
+  registry.register("c1", "s1", anchor, [a]);
+  const prepared = prepareNativeDecisions({
+    decisions: [{
+      candidateId: "c1",
+      kind: "revise",
+      evidence: { quote: anchor.quote, reasonVi: "Evidence identifies the candidate anchor." },
+      semanticReview: { passed: false, reasonVi: "The proposed revision changes the original intent." },
+      revision: { replacement: "eaten", explanationVi: "A revised form." },
+    }],
+  }, registry, text, decisionSentences);
+  assert.equal(prepared.diagnostics.invalid_contract, 1);
+  assert.ok(prepared.rejections.some(rejection =>
+    rejection.candidateId === "c1" &&
+    rejection.field === "semanticReview.passed" &&
+    rejection.reason === "semantic_check_not_passed",
+  ));
+});
+
+import { recoverNativeDecisions } from "../lib/writing/contracts/verification-contract";
+test("UWI07 recovers grounded verified revision when native contract is malformed", () => {
+  const r = new CandidateRegistry(text); r.register("c1","s1",anchor,[a]);
+  const revision = parseUnifiedDecision({...decisionIdentity,kind:"revise",hypothesisId:"h1",evidence:decisionEvidence,revision:{anchor,replacement:"eating",category:"grammar",explanationVi:"Verb complement"}})!;
+  const raw = [{...decisionIdentity,kind:"revise"}];
+  const recovered = recoverNativeDecisions(raw,[revision],r,text,decisionSentences);
+  assert.equal(recovered.recoveredIds.size,1);
+  const plan = planUnifiedResolutions(r,text,decisionSentences,recovered.records,()=>true);
+  assert.equal(plan.get("c1")?.kind,"accepted");
+  assert.equal(planUnifiedResolutions(r,text,decisionSentences,recovered.records,()=>false).get("c1")?.kind,"suppressed");
+});
+test("UWI07 recovery preserves explicit unresolved, duplicate and ungrounded native decisions", () => {
+  const r = new CandidateRegistry(text); r.register("c1","s1",anchor,[a]);
+  const accept = parseUnifiedDecision({...decisionIdentity,kind:"accept",hypothesisId:"h1",evidence:decisionEvidence})!;
+  for (const raw of [[{...decisionIdentity,kind:"unresolved",reason:"incomplete_correction"}], [accept,accept], [{...accept,evidence:{...decisionEvidence,quote:"xxxxxx"}}]]) {
+    assert.equal(recoverNativeDecisions(raw,[accept],r,text,decisionSentences).recoveredIds.size,0);
+  }
+  assert.equal(recoverNativeDecisions([], [accept],r,text,decisionSentences).recoveredIds.size,1);
+});
+
+test("UWI07B legacy recovery prefers a shared complete revision over partial native accepts", () => {
+  const source = "I like eatted apples.";
+  const sentence = [{sentenceId:"s1",start:0,end:source.length}];
+  const firstAnchor = {start:7,end:13,quote:"eatted"};
+  const secondAnchor = {start:14,end:20,quote:"apples"};
+  const registry = new CandidateRegistry(source);
+  registry.register("c1","s1",firstAnchor,[{...a,id:"h1",anchor:firstAnchor,replacement:"eating"}]);
+  registry.register("c2","s1",secondAnchor,[{...a,id:"h2",anchor:secondAnchor,replacement:"fruit"}]);
+  const evidence = {...anchor,start:0,end:source.length,quote:source,reasonVi:"The complete construction supports this correction."};
+  const native = [
+    {candidateId:"c1",sentenceId:"s1",kind:"accept",hypothesisId:"h1",evidence,semanticReview:decisionSemanticReview},
+    {candidateId:"c2",sentenceId:"s1",kind:"accept",hypothesisId:"h2",evidence,semanticReview:decisionSemanticReview},
+  ];
+  const revision = {
+    anchor:{start:0,end:source.length,quote:source},
+    replacement:"I like eating fruit.",
+    category:"grammar" as const,
+    explanationVi:"Dạng động từ và danh từ được sửa đồng bộ.",
+  };
+  const legacy = [
+    {candidateId:"c1",sentenceId:"s1",kind:"revise" as const,hypothesisId:"h1",evidence,revision,semanticReview:decisionSemanticReview},
+    {candidateId:"c2",sentenceId:"s1",kind:"revise" as const,hypothesisId:"h2",evidence,revision,semanticReview:decisionSemanticReview},
+  ];
+  const recovered = recoverNativeDecisions(native,legacy,registry,source,sentence);
+  assert.deepEqual([...recovered.recoveredIds].sort(),["c1","c2"]);
+  const plan = planUnifiedResolutions(registry,source,sentence,recovered.records,()=>true);
+  const companion = plan.get("c2");
+  if(companion?.kind !== "suppressed" || companion.reason !== "dependent_corrections" ||
+      !("coalescedIntoCandidateId" in companion)) throw new Error("EXPECTED_COALESCED_COMPANION");
+  assert.equal(companion.coalescedIntoCandidateId,"c1");
+  commitUnifiedResolutions(registry,plan);
+  const committedCompanion = registry.get("c2")?.resolution;
+  if(committedCompanion?.kind !== "suppressed" || committedCompanion.reason !== "dependent_corrections" ||
+      !("coalescedIntoCandidateId" in committedCompanion)) throw new Error("EXPECTED_COMMITTED_COALESCED_COMPANION");
+  assert.equal(committedCompanion.coalescedIntoCandidateId,"c1");
+  const originals = ["c1","c2"].map((id,index) => ({
+    id, revisionId:"r1", status:"open" as const, kind:"language_error" as const,
+    category:"grammar" as const, severity:"minor" as const,
+    explanationVi:"Test", anchor:index === 0 ? firstAnchor : secondAnchor,
+    replacement:index === 0 ? "eating" : "fruit",
+  }));
+  const feedback = projectUnifiedFeedback(registry,originals);
+  assert.equal(feedback.length,1);
+  assert.ok(feedback[0].kind === "language_error");
+  if(feedback[0].kind === "language_error" && feedback[0].anchor) {
+    const corrected = source.slice(0,feedback[0].anchor.start)+feedback[0].replacement+source.slice(feedback[0].anchor.end);
+    assert.equal(corrected,"I like eating fruit.");
+  }
+});
+
+test("UWI07B does not overwrite a complete grounded native revision with legacy output", () => {
+  const source = "I like eatted apples.";
+  const sentence = [{sentenceId:"s1",start:0,end:source.length}];
+  const firstAnchor = {start:7,end:13,quote:"eatted"};
+  const secondAnchor = {start:14,end:20,quote:"apples"};
+  const registry = new CandidateRegistry(source);
+  registry.register("c1","s1",firstAnchor,[{...a,id:"h1",anchor:firstAnchor,replacement:"eating"}]);
+  registry.register("c2","s1",secondAnchor,[{...a,id:"h2",anchor:secondAnchor,replacement:"fruit"}]);
+  const evidence = {start:0,end:source.length,quote:source,reasonVi:"The complete construction supports this correction."};
+  const nativeRevision = {
+    anchor:{start:0,end:source.length,quote:source},
+    replacement:"I like eating fruit.",
+    category:"grammar" as const,
+    explanationVi:"Dạng động từ và danh từ được sửa đồng bộ.",
+  };
+  const native = [
+    {candidateId:"c1",sentenceId:"s1",kind:"revise" as const,hypothesisId:"h1",evidence,
+      revision:nativeRevision,semanticReview:decisionSemanticReview},
+    {candidateId:"c2",sentenceId:"s1",kind:"accept" as const,hypothesisId:"h2",evidence,
+      semanticReview:decisionSemanticReview},
+  ];
+  const legacyRevision = {...nativeRevision,replacement:"I like eating peaches."};
+  const legacy = [
+    {candidateId:"c1",sentenceId:"s1",kind:"revise" as const,hypothesisId:"h1",evidence,
+      revision:legacyRevision,semanticReview:decisionSemanticReview},
+    {candidateId:"c2",sentenceId:"s1",kind:"revise" as const,hypothesisId:"h2",evidence,
+      revision:legacyRevision,semanticReview:decisionSemanticReview},
+  ];
+  const recovered = recoverNativeDecisions(native,legacy,registry,source,sentence);
+  assert.equal(recovered.recoveredIds.size,0);
+  const decisions = readUnifiedDecisionBatch(recovered.records,registry,source,sentence);
+  const preserved = decisions.find(decision => decision.candidateId === "c1");
+  assert.ok(preserved?.kind === "revise");
+  if(preserved?.kind === "revise") assert.equal(preserved.revision.replacement,"I like eating fruit.");
+});
+
+test("UWI07B suppresses a shared full correction when one dependent candidate is unresolved", () => {
+  const source = "I like eatted apples.";
+  const sentence = [{sentenceId:"s1",start:0,end:source.length}];
+  const firstAnchor = {start:7,end:13,quote:"eatted"};
+  const secondAnchor = {start:14,end:20,quote:"apples"};
+  const registry = new CandidateRegistry(source);
+  registry.register("c1","s1",firstAnchor,[{...a,id:"h1",anchor:firstAnchor,replacement:"eating"}]);
+  registry.register("c2","s1",secondAnchor,[{...a,id:"h2",anchor:secondAnchor,replacement:"fruit"}]);
+  const evidence = {start:0,end:source.length,quote:source,reasonVi:"The full sentence context supports review."};
+  const decision = {
+    candidateId:"c1",sentenceId:"s1",kind:"revise" as const,hypothesisId:"h1",evidence,
+    semanticReview:decisionSemanticReview,
+    revision:{
+      anchor:{start:0,end:source.length,quote:source},
+      replacement:"I like eating fruit.",
+      category:"grammar" as const,
+      explanationVi:"Dạng động từ và danh từ được sửa đồng bộ.",
+    },
+  };
+  const plan = planUnifiedResolutions(registry,source,sentence,[
+    decision,
+    {candidateId:"c2",sentenceId:"s1",kind:"unresolved",reason:"dependent_corrections"},
+  ],()=>true);
+  const firstResolution = plan.get("c1");
+  const secondResolution = plan.get("c2");
+  assert.ok(firstResolution?.kind === "suppressed" && firstResolution.reason === "dependent_corrections");
+  assert.ok(secondResolution?.kind === "suppressed" && secondResolution.reason === "dependent_corrections");
+  commitUnifiedResolutions(registry,plan);
+  const originals = [
+    {id:"c1",revisionId:"r1",status:"open" as const,kind:"language_error" as const,
+      category:"grammar" as const,severity:"minor" as const,explanationVi:"Test",
+      anchor:firstAnchor,replacement:"eating"},
+    {id:"c2",revisionId:"r1",status:"open" as const,kind:"language_error" as const,
+      category:"grammar" as const,severity:"minor" as const,explanationVi:"Test",
+      anchor:secondAnchor,replacement:"fruit"},
+  ];
+  assert.deepEqual(projectUnifiedFeedback(registry,originals),[]);
+});
+
+test("UWI07B rejects conflicting edits against an entire coalesced correction group", () => {
+  const source = "I like eatted apples.";
+  const sentence = [{sentenceId:"s1",start:0,end:source.length}];
+  const firstAnchor = {start:7,end:13,quote:"eatted"};
+  const secondAnchor = {start:14,end:20,quote:"apples"};
+  const registry = new CandidateRegistry(source);
+  registry.register("c1","s1",firstAnchor,[{...a,id:"h1",anchor:firstAnchor,replacement:"eating"}]);
+  registry.register("c2","s1",secondAnchor,[{...a,id:"h2",anchor:secondAnchor,replacement:"fruit"}]);
+  registry.register("c3","s1",secondAnchor,[{...a,id:"h3",anchor:secondAnchor,replacement:"peaches"}]);
+  const evidence = {start:0,end:source.length,quote:source,reasonVi:"The complete construction supports this correction."};
+  const revision = {
+    anchor:{start:0,end:source.length,quote:source},
+    replacement:"I like eating fruit.",
+    category:"grammar" as const,
+    explanationVi:"Dạng động từ và danh từ được sửa đồng bộ.",
+  };
+  const plan = planUnifiedResolutions(registry,source,sentence,[
+    {candidateId:"c1",sentenceId:"s1",kind:"revise",hypothesisId:"h1",evidence,revision,semanticReview:decisionSemanticReview},
+    {candidateId:"c2",sentenceId:"s1",kind:"revise",hypothesisId:"h2",evidence,revision,semanticReview:decisionSemanticReview},
+    {candidateId:"c3",sentenceId:"s1",kind:"accept",hypothesisId:"h3",evidence,semanticReview:decisionSemanticReview},
+  ],()=>true);
+  assert.deepEqual(["c1","c2","c3"].map(id => plan.get(id)?.kind),["suppressed","suppressed","suppressed"]);
+  assert.ok(["c1","c2","c3"].every(id => {
+    const resolution = plan.get(id);
+    return resolution?.kind === "suppressed" && resolution.reason === "conflict";
+  }));
 });

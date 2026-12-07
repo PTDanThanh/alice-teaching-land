@@ -4,7 +4,7 @@ export const WRITING_FEEDBACK_KINDS = ["language_error", "prompt_requirement", "
 export const WRITING_FEEDBACK_STATUSES = ["open", "fixed", "still_present", "not_an_error"] as const;
 export const WRITING_ERROR_CATEGORIES = ["spelling", "grammar", "sentence_structure", "vocabulary"] as const;
 export const WRITING_FEEDBACK_SEVERITIES = ["minor", "major"] as const;
-export const WRITING_VERIFICATION_STATUSES = ["verified", "unverified", "unsafe"] as const;
+export const WRITING_VERIFICATION_STATUSES = ["verified", "unverified", "unsafe", "assessed"] as const;
 export const WRITING_COACH_ROLES = ["learner", "assistant"] as const;
 export const WRITING_INSTRUCTIONS_CRITERION = "assignment";
 export const WRITING_WORD_LIMIT_CRITERION = "word_limit";
@@ -42,6 +42,15 @@ export type WritingTextAnchor = {
   end: number;
   quote: string;
 };
+
+export type WritingDecisionEvidence = Readonly<WritingTextAnchor & { reasonVi: string }>;
+export type WritingDecisionRevision = Readonly<{
+  anchor: Readonly<WritingTextAnchor>;
+  replacement: string;
+  category: (typeof WRITING_ERROR_CATEGORIES)[number];
+  errorCode?: string;
+  explanationVi: string;
+}>;
 
 type WritingFeedbackBase = {
   id: string;

@@ -266,6 +266,7 @@ export function validateCorrectionScope(
   text: string,
   sentences: WritingSentence[],
   language: string,
+  semanticVerified = false,
 ): { safe: boolean; reasonCode?: string; correctedSentence?: string } {
   if (feedback.kind !== "language_error") return { safe: true };
   if (!feedback.anchor || typeof feedback.replacement !== "string") {
@@ -327,15 +328,15 @@ export function validateCorrectionScope(
     const originalTokens = lexicalTokens(sentence.text, language);
     const correctedTokens = lexicalTokens(correctedSentence, language);
     const preservedTokens = longestCommonSubsequenceLength(originalTokens, correctedTokens);
-    if (!originalTokens.length || preservedTokens === 0 ||
-      preservedTokens / originalTokens.length < 0.5) {
+    if (!semanticVerified && (!originalTokens.length || preservedTokens === 0 ||
+      preservedTokens / originalTokens.length < 0.5)) {
       return {
         safe: false,
         reasonCode: "WHOLE_SENTENCE_CONTEXT_LOSS",
         correctedSentence,
       };
     }
-  } else if (anchorTokens.length >= 4 &&
+  } else if (!semanticVerified && anchorTokens.length >= 4 &&
     retainedAnchorTokens / anchorTokens.length < 0.5) {
     return {
       safe: false,
@@ -923,6 +924,7 @@ export function applyVerificationResponse(
         (!repeatedAnchor || specificEvidence) &&
         !!simulateCorrection(candidate.item, text, sentences)
       );
+      const confirmedScope = originalScope;
 
       if (!hasContextualConfirmation) {
         counts.uncertain++;
@@ -935,9 +937,10 @@ export function applyVerificationResponse(
           ? withVerificationStatus(item, originalScope.safe ? "unverified" : "unsafe")
           : item;
         attachReferences = originalScope.safe;
-      } else if (!originalScope.safe) {
+      } else if (!confirmedScope.safe) {
         counts.uncertain++;
-        decisionReasonCode = originalScope.reasonCode ?? "UNSAFE_CORRECTION_SCOPE";
+        scopeReasonCode = confirmedScope.reasonCode;
+        decisionReasonCode = confirmedScope.reasonCode ?? "UNSAFE_CORRECTION_SCOPE";
         incrementReason(rejectedReasonCodeCounts, decisionReasonCode);
         status = "unsafe";
         finalItem = withVerificationStatus(item, "unsafe");
@@ -1062,6 +1065,9 @@ export function buildVerificationInstructions(language: import("./types").Writin
     "Kiểm tra phần văn bản ngay trước và sau anchor trong câu mô phỏng; không confirmed nếu replacement sao chép nội dung ngoài quote hoặc làm lặp cụm từ. Nếu cần mở rộng anchor, dùng revised với revision.quote nguyên văn bao phủ anchor cũ và evidenceQuote bao phủ quote mới; không mở rộng replacement đơn phương.",
     "Lỗi chia dạng động từ bất quy tắc theo thì hoặc bổ ngữ là grammar; lỗi đánh vần của dạng từ đúng là spelling. Kiểm tra cả ngoại lệ và các dạng hợp lệ trước khi xác nhận giải thích.",
     "Kiểm tra toàn bộ cụm phụ thuộc cú pháp, kể cả các động từ phối hợp. Nếu sửa một phần làm cấu trúc song song sai, đánh dấu scope fail; không xác nhận correction chưa hoàn chỉnh. Phân biệt trạng từ chỉ tần suất với trợ động từ.",
+    ...(language === "en" ? [
+      "Với bổ ngữ động từ tiếng Anh, xác định từ governing và phân biệt to-infinitive (to + base verb), bare infinitive sau modal, với to là giới từ (theo sau bởi gerund). Xác minh cả việc thêm/bỏ to lẫn thay đổi dạng động từ; mô phỏng correction trong câu đầy đủ trước khi confirmed hoặc revised.",
+    ] : []),
     "Không chỉ kiểm tra replacement có tồn tại trong từ điển hay không. Phải kiểm tra replacement trong cấu trúc câu hoàn chỉnh.",
 
     "Kiểm tra subject-verb agreement, tense, verb form, gerund, infinitive, articles, prepositions, pronouns, word order, spelling, vocabulary, collocation và sentence structure.",

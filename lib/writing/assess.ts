@@ -1,3 +1,4 @@
+import { prepareNativeDecisions, recoverNativeDecisions, type UnifiedDecision } from "./contracts/verification-contract";
 import "server-only";
 
 import { performance } from "node:perf_hooks";
@@ -29,6 +30,7 @@ import { runVerificationStage } from "./pipeline/verification-stage";
 import { createKnowledgeContext, sameKnowledgeCorrection } from "./pipeline/knowledge-context";
 import { planUnifiedResolutions, commitUnifiedResolutions, projectUnifiedFeedback } from "./pipeline/correction-resolver";
 import { runRecoveryStage } from "./pipeline/recovery-stage";
+import { summarizePipelineAudit } from "./pipeline/pipeline-audit";
 import { buildFinalFeedback } from "./pipeline/final-feedback-builder";
 
 export { countWritingWords };
@@ -84,6 +86,11 @@ export async function assessWriting(
     revisionId,
     wordLimitFeedback,
   );
+
+  if (process.env.WRITING_LFA_ENABLED === "true") {
+    const { runLLMFirstProduction } = await import("./pipeline/llm-first-production");
+    return runLLMFirstProduction(context);
+  }
 
   log("Detection Started", {
     requestId: revisionId,
@@ -178,21 +185,32 @@ export async function assessWriting(
   const knowledgeContext = createKnowledgeContext(candidates.map(c => ({feedbackId: c.item.feedback.id, references: c.references})), detection.knowledgeRules);
   let nativeOutcomes: WritingFeedback[] | undefined;
   const readOutcomes = () => nativeOutcomes ?? readLegacyOutcomes(registry, outcomeOrder, nonLanguageOutcomes);
-  const commitNative = (raw: unknown, other: WritingFeedback[], unavailable = false) => {
+  const commitNative = (raw: unknown, other: WritingFeedback[], unavailable = false, legacyDecisions: readonly UnifiedDecision[] = []) => {
+    const prepared = prepareNativeDecisions(raw, registry, text, context.sentences);
+    const recovery = recoverNativeDecisions(prepared.records, legacyDecisions, registry, text, context.sentences);
+    log("Native Decision Audit", {
+      requestId: revisionId,
+      ...prepared.diagnostics,
+      contractRejections: prepared.rejections,
+      recoveredLegacyCount: recovery.recoveredIds.size,
+    });
     const originals = candidates.map(c => c.item.feedback);
-    const plan = planUnifiedResolutions(registry, text, context.sentences, raw, (id, edit) => {
+    const plan = planUnifiedResolutions(registry, text, context.sentences, recovery.records, (id, edit, semanticVerified) => {
       const c = candidates.find(c => c.item.feedback.id === id);
       if (!c || c.item.feedback.kind !== "language_error") return false;
       const {replacement, ...anchor} = edit;
-      return validateCorrectionScope({...c.item.feedback, anchor, replacement}, c.item.sentenceId, text, context.sentences, prompt.language).safe;
+      const nativeSemanticReview = semanticVerified && !recovery.recoveredIds.has(id);
+      return validateCorrectionScope({...c.item.feedback, anchor, replacement}, c.item.sentenceId, text, context.sentences, prompt.language, nativeSemanticReview).safe;
     }, [], unavailable);
     commitUnifiedResolutions(registry, plan);
     nativeOutcomes = projectUnifiedFeedback(registry, [...originals.filter(f => f.kind === "language_error"), ...other.filter(f => f.kind !== "language_error")]);
     nativeOutcomes = nativeOutcomes.map(f => {
       if (f.kind !== "language_error") return f;
       const legacy = other.find((item): item is Extract<WritingFeedback, {kind: "language_error"}> => item.id === f.id && item.kind === "language_error");
-      const references = Array.isArray(raw) && raw.some(r => r && typeof r === "object" && r.candidateId === f.id && "knowledgeReferences" in r)
-        ? knowledgeContext.nativeReferences(f, prompt.language, raw)
+      const references = !recovery.recoveredIds.has(f.id) && recovery.records.some(r =>
+        isRecord(r) && r.candidateId === f.id && "knowledgeReferences" in r,
+      )
+        ? knowledgeContext.nativeReferences(f, prompt.language, recovery.records)
         : knowledgeContext.reconcile(f, legacy, prompt.language);
       return {...f, references: references.length ? references : undefined};
     });
@@ -234,7 +252,7 @@ export async function assessWriting(
       );
       verificationProvider = verification.provider;
       verificationOutcome = "ok";
-      if (verification.nativeDecisions !== undefined) commitNative(verification.nativeDecisions, verification.result.feedback);
+      if (verification.nativeResponse !== undefined) commitNative(verification.nativeResponse, verification.result.feedback, false, verification.legacyDecisions);
       else commitOutcomes(verification.result.feedback);
       counts = verification.result.counts;
       referenceDecisionCodeCounts =
@@ -468,9 +486,11 @@ export async function assessWriting(
     recoveryRejections,
     recoveryMetadata,
   );
-  return nativeOutcomes ? finalResult.feedback.map(f => {
+  const finalFeedback = nativeOutcomes ? finalResult.feedback.map(f => {
     if (f.kind !== "language_error" || !f.references?.length) return f;
     const original = nativeOutcomes!.find((o): o is Extract<WritingFeedback, {kind: "language_error"}> => o.kind === "language_error" && o.id === f.id);
     return original && sameKnowledgeCorrection(f, original) ? f : {...f, references: undefined};
   }) : finalResult.feedback;
+  log("Pipeline Audit", { requestId: revisionId, mode: nativeOutcomes ? "native" : "legacy", rawDetectionCount: detection.value.rawFeedbackCount, validatedCount: lifecycle.valid.length, consolidatedCount: lifecycle.consolidated.length, verificationOutcome, recoveredCount: recovered.length, ...summarizePipelineAudit(registry, readOutcomes(), finalFeedback) });
+  return finalFeedback;
 }

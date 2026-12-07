@@ -1,5 +1,9 @@
-import type { DecisionEvidence, DecisionRevision } from "../contracts/verification-contract";
-import type { WritingFeedback, WritingTextAnchor } from "../types";
+import type {
+  WritingDecisionEvidence,
+  WritingDecisionRevision,
+  WritingFeedback,
+  WritingTextAnchor,
+} from "../types";
 
 type LanguageError = Extract<WritingFeedback, { kind: "language_error" }>;
 export type CorrectionHypothesis = Readonly<{
@@ -13,9 +17,11 @@ export type CorrectionHypothesis = Readonly<{
 }>;
 export type CandidateResolution =
   | Readonly<{ kind: "pending" }>
-  | Readonly<{ kind: "accepted"; hypothesisId: string; evidence: DecisionEvidence; revision?: DecisionRevision }>
-  | Readonly<{ kind: "no_error"; evidence: DecisionEvidence }>
-  | Readonly<{ kind: "suppressed"; reason: "conflict" | "unsafe_scope" | "dependent_corrections" }>
+  | Readonly<{ kind: "accepted"; hypothesisId: string; evidence: WritingDecisionEvidence; revision?: WritingDecisionRevision }>
+  | Readonly<{ kind: "no_error"; evidence: WritingDecisionEvidence }>
+  | Readonly<{ kind: "suppressed"; reason: "conflict" | "unsafe_scope" }>
+  | Readonly<{ kind: "suppressed"; reason: "dependent_corrections" }>
+  | Readonly<{ kind: "suppressed"; reason: "dependent_corrections"; coalescedIntoCandidateId: string; coalescedEditKey: string }>
   // Kết quả chuyển tiếp: giữ DTO của trình xác minh hiện có mà không tuyên bố có bằng chứng mới.
   | Readonly<{ kind: "legacy_outcome"; feedback: LanguageError | null }>
   | Readonly<{ kind: "unverified"; hypothesisId: string; reason: "legacy_unverified" | "provider_unavailable" | "secondary" }>

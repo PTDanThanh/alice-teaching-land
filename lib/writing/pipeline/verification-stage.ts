@@ -18,7 +18,8 @@ import { parseVerificationRecordV2, projectLegacyDecisions } from "../contracts/
 
 export type VerificationStageResult = {
   result: VerificationResult;
-  nativeDecisions?: unknown[];
+  nativeResponse?: unknown;
+  legacyDecisions?: ReturnType<typeof projectLegacyDecisions>;
   provider: string;
   model: string;
   usage: unknown;
@@ -130,7 +131,7 @@ export async function runVerificationStage(
     };
   const actualProviderData = {
     ...providerData,
-    ...(native ? { unifiedCandidates: registry!.values().map(({id,sentenceId,originalAnchor,hypotheses}) => ({candidateId:id,sentenceId,originalAnchor,hypotheses})) } : {}),
+    ...(native ? { unifiedCandidates: registry!.values().map(({id,originalAnchor,hypotheses}) => ({candidateId:id,originalAnchor,hypotheses})) } : {}),
     ...(hypothesisContext ? { hypothesisContext } : {}),
     ...(knowledgeRules.length || recoveryEnabled ? { knowledgeRules: remainingKnowledgeRules } : {}),
     ...(sharedReferenceIds.length ? { sharedReferenceIds } : {}),
@@ -197,11 +198,13 @@ export async function runVerificationStage(
     + (recoveryEnabled
       ? " Independently inspect every clause of the original document, including when candidates is empty. Return additionalFeedback as an array of missing language_error objects with kind, sentenceId, quote (exact original substring), occurrence (zero-based within sentence), category, errorCode, severity, replacement, explanationVi. Use focusRanges as coverage hints, not evidence of errors. Inspect coordinated verbs, complements and parallel structures independently using the entire document for tense and meaning. For an incomplete existing correction, use its independent revised verdict; additionalFeedback is only for distinct non-overlapping source edits. Never repeat rejected candidates or treat assignment tense requirements as grammar errors. For mutually dependent missing edits, assign the same optional recoveryGroupId (1-32 ASCII letters, digits, underscores or hyphens) to every member; include all members or omit the group. Each member must have its own exact anchor and explanation. Do not group independent errors. A missing companion to an existing correction must be a distinct edit, not a rewrite of the existing anchor. Return at most 20 additional items. Keep verifications unchanged."
       : "")
-    + (native ? " Also return unifiedDecisions, one per unifiedCandidates entry. Use candidateId and sentenceId. kind accept requires hypothesisId and evidence; revise also requires revision {anchor:{start,end,quote},replacement,category,errorCode,explanationVi}; no_error requires evidence only; unresolved requires reason incorrect_correction, incomplete_correction, insufficient_evidence, classification_uncertain or dependent_corrections. Evidence is {start,end,quote,reasonVi}, exact UTF-16 source offsets covering the candidate and selected edit, reasonVi at least 12 characters. Accept only a complete grammatical correction preserving meaning. Do not accept partial dependent edits; use unresolved dependent_corrections if not independently safe. For accept or revise, optionally return knowledgeReferences: [{entryId,version,reasonVi}] (maximum five), using only candidate-owned references supplied in candidates. reasonVi must explain why the rule applies to the final correction and its governing context, not merely the erroneous token. The final explanationVi must be consistent with that rule. Return an empty array when no rule applies; never invent a reference or require knowledge to accept a correct edit. Legacy verifications remain required for style feedback." : ""),
+    + (native
+      ? " Also return decisions using kind accept, revise, no_error or unresolved. Include candidateId when known; the server may infer it only from a unique exact evidence quote that identifies one candidate. Do not return sentenceId or offsets: the server derives sentence identity and UTF-16 offsets from the candidate registry and exact source quotes. Evidence is {quote,reasonVi}; quote must exactly cover the candidate and selected edit, and reasonVi must be at least 12 characters. Accept may omit hypothesisId only when the server can identify one equivalent hypothesis; otherwise select an existing hypothesisId. Revise does not need hypothesisId; the server preserves candidate provenance. Revision is {quote?,replacement,category?,errorCode?,explanationVi}; omit quote only for a correction confined to the original candidate anchor. For an expanded correction, quote the exact full source span containing every changed candidate. Category/errorCode may be omitted only when unchanged from the candidate's primary hypothesis. The server expands a shared revision to other candidates only when exact anchors and atomic decomposition prove that each is changed; otherwise return the same complete revision for each affected candidate or unresolved dependent_corrections. Never submit partial corrections. Accept/revise require semanticReview {passed:true,reasonVi}; set passed true only after checking grammar, completeness, meaning, scope, participants, polarity, actions and intent against the original. A full sentence, punctuation or overlap is not semantic evidence. no_error requires grounded evidence. unresolved requires reason incorrect_correction, incomplete_correction, insufficient_evidence, classification_uncertain or dependent_corrections. For accept/revise, knowledgeReferences may contain at most five candidate-owned {entryId,version,reasonVi} references; never invent a reference. Legacy verifications remain required for style feedback."
+      : ""),
     actualProviderData,
     (value: unknown) => ({
       verifications: readVerificationResponse(value),
-      nativeDecisions: native && typeof value === "object" && value !== null && "unifiedDecisions" in value && Array.isArray(value.unifiedDecisions) ? value.unifiedDecisions : [],
+      ...(native ? { nativeResponse: value } : {}),
       additional: recoveryEnabled
         && typeof value === "object"
         && value !== null
@@ -232,16 +235,16 @@ export async function runVerificationStage(
     context.sentences,
     context.promptWithCriteria,
   );
-  // Shadow integration: never change legacy feedback or commit decisions here.
+  const decisions = registry && (native || process.env.NODE_ENV === "development")
+    ? projectLegacyDecisions(verification.value.verifications, result.feedback, registry, context.originalText, context.sentences) : [];
   if (registry && process.env.NODE_ENV === "development") {
-    const decisions = projectLegacyDecisions(verification.value.verifications, result.feedback, registry, context.originalText, context.sentences);
     const counts: Record<string, number> = {};
     for (const decision of decisions) counts[decision.kind] = (counts[decision.kind] ?? 0) + 1;
     console.info("[Writing Unified Decision Shadow]", { requestId: context.requestId, counts, candidateCount: registry.values().length });
   }
   return {
     result,
-    ...(native ? {nativeDecisions: verification.value.nativeDecisions} : {}),
+    ...(native ? {nativeResponse: verification.value.nativeResponse, legacyDecisions: decisions} : {}),
     provider: verification.provider,
     model: verification.model,
     usage: verification.usage,

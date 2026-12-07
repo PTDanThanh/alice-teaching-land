@@ -127,6 +127,9 @@ export function buildDetectionInstructions(
     "Với các động từ phối hợp, kiểm tra từng động từ và quan hệ song song. Nếu correction cần thay đổi nhiều từ phụ thuộc nhau, quote phải bao phủ toàn bộ cụm bị thay đổi; không chép nội dung ngoài quote vào replacement.",
     "Phân biệt chia sai động từ bất quy tắc theo thì với lỗi đánh vần của dạng từ đúng. Quy tắc tham khảo chỉ áp dụng khi điều kiện cú pháp và nghĩa thực sự khớp.",
     "Trong mỗi mệnh đề, kiểm tra lần lượt chủ ngữ, tất cả động từ hữu hạn, trợ động từ, bổ ngữ động từ, từ loại và chính tả. Với chủ ngữ chung, kiểm tra từng động từ nối bằng and/or hoặc et/ou; không bỏ qua động từ thứ hai.",
+    ...(language === "en" ? [
+      "Với cụm động từ tiếng Anh, phân biệt to-infinitive (to + động từ nguyên mẫu), bare infinitive sau modal và to là giới từ (sau đó dùng V-ing). Kiểm tra riêng trường hợp thiếu/thừa to và sai dạng động từ sau to; nếu cần, quote và replacement phải sửa marker cùng dạng động từ trong một correction chính xác.",
+    ] : []),
     "Xác định thời gian riêng cho từng mệnh đề: mốc kể chuyện có thể chi phối các câu tiếp theo, nhưng mệnh đề thói quen có thể dùng hiện tại. Không dùng yêu cầu thì của đề bài để biến một câu đúng ngữ pháp thành language_error; dùng prompt_requirement nếu thực sự vi phạm criterion.",
     "Kiểm tra vị trí cần trạng từ thay vì tính từ, kể cả sau tân ngữ. Kiểm tra lại tất cả chunks từ cuối lên đầu trước khi xuất JSON; ưu tiên lỗi khách quan nếu chạm giới hạn feedback.",
     "Tìm lỗi khách quan về grammar, spelling, vocabulary, sentence structure; kiểm tra context/coherence và các yêu cầu assignment trong criteria.",

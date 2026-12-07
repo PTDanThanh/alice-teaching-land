@@ -41,6 +41,7 @@ let knowledgeCalls = 0;
 let knowledgeQuery: PreDetectionRetrievalQuery | undefined;
 let knowledgeResult: () => Promise<{ status: string; knowledgeRules?: CompactWritingRule[] }>;
 const originalKnowledgeGate = process.env.WRITING_KNOWLEDGE_FIRST_ENABLED;
+const originalUnifiedResolver = process.env.WRITING_UNIFIED_RESOLVER_ENABLED;
 let detectionProvider: "groq" | "gemini" = "groq";
 let verificationEnv: NodeJS.ProcessEnv | undefined;
 let detectionResponse: unknown;
@@ -50,6 +51,7 @@ let retrieve: (issue: unknown) => Promise<WritingRuleReference[]>;
 let retrievalCalls = 0;
 let detectionInput: unknown;
 let detectionInstructions = "";
+let verificationInstructions = "";
 let verificationInput: unknown;
 
 const embeddingEnvironment = new Map(
@@ -89,6 +91,7 @@ function setupState() {
   generateCalls = 0;
   delete process.env.WRITING_KNOWLEDGE_FIRST_ENABLED;
   delete process.env.WRITING_SECONDARY_DETECTION_ENABLED;
+  delete process.env.WRITING_UNIFIED_RESOLVER_ENABLED;
   knowledgeCalls = 0;
   knowledgeQuery = undefined;
   knowledgeResult = async () => ({ status: "empty" });
@@ -97,6 +100,7 @@ function setupState() {
   retrievalCalls = 0;
   detectionInput = undefined;
   detectionInstructions = "";
+  verificationInstructions = "";
   verificationInput = undefined;
   verificationError = undefined;
   detectionResponse = {
@@ -129,6 +133,7 @@ before(async () => {
             usage: { promptTokens: 200, completionTokens: 80, totalTokens: 280 },
           };
         }
+        verificationInstructions = String(_instructions);
         verificationInput = input;
         verificationEnv = env;
         if (verificationError) throw verificationError;
@@ -172,6 +177,11 @@ afterEach(() => {
   }
 
   delete process.env.WRITING_SECONDARY_DETECTION_ENABLED;
+  if (originalUnifiedResolver === undefined) {
+    delete process.env.WRITING_UNIFIED_RESOLVER_ENABLED;
+  } else {
+    process.env.WRITING_UNIFIED_RESOLVER_ENABLED = originalUnifiedResolver;
+  }
 
   for (const [key, value] of embeddingEnvironment) {
     if (value === undefined) {
@@ -806,6 +816,61 @@ test("rejects whole-sentence fragment corrections even when the verifier claims 
   assert.ok(feedback[0].kind === "language_error");
   assert.equal(feedback[0].verificationStatus, "unsafe");
   assert.equal(feedback[0].replacement, undefined);
+});
+
+test("whole-sentence shape and punctuation do not bypass semantic review", () => {
+  const cases = [
+    {
+      source: "Maya completed the report yesterday.",
+      replacement: "Someone wandered through another city.",
+    },
+    {
+      source: "They finished the task before noon.",
+      replacement: "They never began the assignment.",
+    },
+    {
+      source: "The coach praised the player after practice.",
+      replacement: "A visitor found a wallet near the station.",
+    },
+  ];
+  for (const { source, replacement } of cases) {
+    const sentence = segmentWritingSentences(source, "en")[0];
+    const scope = validateCorrectionScope({
+      id: "unreviewed-whole-sentence",
+      revisionId: writingRequestId,
+      kind: "language_error",
+      category: "grammar",
+      severity: "major",
+      status: "open",
+      explanationVi: "Cần xác minh ngữ nghĩa của toàn câu.",
+      anchor: { start: sentence.start, end: sentence.end, quote: sentence.text },
+      replacement,
+    }, sentence.sentenceId, source, [sentence], "en");
+    assert.equal(scope.safe, false);
+    assert.equal(scope.reasonCode, "WHOLE_SENTENCE_CONTEXT_LOSS");
+  }
+});
+
+test("low-overlap whole-sentence correction requires an explicit semantic review", () => {
+  const text = "She decided studying harder and improving her writing skills.";
+  const sentence = segmentWritingSentences(text, "en")[0];
+  const feedback = {
+    id: "complete-rewrite",
+    revisionId: writingRequestId,
+    kind: "language_error",
+    category: "grammar",
+    severity: "major",
+    status: "open",
+    explanationVi: "Sửa đầy đủ cấu trúc động từ phối hợp.",
+    anchor: { start: sentence.start, end: sentence.end, quote: sentence.text },
+    replacement: "She resolved to practice diligently and enhance her written communication.",
+  } as const;
+  const unreviewed = validateCorrectionScope(feedback, sentence.sentenceId, text, [sentence], "en");
+  assert.equal(unreviewed.safe, false);
+  assert.equal(unreviewed.reasonCode, "WHOLE_SENTENCE_CONTEXT_LOSS");
+  const reviewed = validateCorrectionScope(feedback, sentence.sentenceId, text, [sentence], "en", true);
+  assert.equal(reviewed.safe, true);
+  assert.equal(reviewed.correctedSentence, feedback.replacement);
 });
 
 test("allows safe multiword corrections and deletions without changing surrounding text", async () => {
@@ -2054,4 +2119,307 @@ test("KGV09 preserves shared rules with additional examples", async () => {
   assert.deepEqual(payload.knowledgeRules, [rule]);
   assert.equal(payload.sharedReferenceIds?.length ?? 0, 0);
   assert.equal(generateCalls, 2);
+});
+
+test("UWI07B applies complete dependent revisions for coordinated verb forms", async () => {
+  process.env.WRITING_UNIFIED_RESOLVER_ENABLED = "true";
+  const cases = [
+    {
+      source: "She decided studying harder and improving her writing skills.",
+      corrected: "She decided to study harder and improve her writing skills.",
+      findings: [["studying", "to study"], ["improving", "improve"]],
+    },
+    {
+      source: "He wants playing football and watching movies.",
+      corrected: "He wants to play football and watch movies.",
+      findings: [["playing", "to play"], ["watching", "watch"]],
+    },
+    {
+      source: "She enjoys to swim and to dance.",
+      corrected: "She enjoys swimming and dancing.",
+      findings: [["to swim", "swimming"], ["to dance", "dancing"]],
+    },
+    {
+      source: "He plans visiting Paris and learning French.",
+      corrected: "He plans to visit Paris and learn French.",
+      findings: [["visiting", "to visit"], ["learning", "learn"]],
+    },
+    {
+      source: "Elle veut allant au marché et achetant des pommes.",
+      corrected: "Elle veut aller au marché et acheter des pommes.",
+      findings: [["allant", "aller"], ["achetant", "acheter"]],
+      language: "fr" as const,
+    },
+  ] as const;
+
+  for (const testCase of cases) {
+    const { source, corrected, findings } = testCase;
+    const language: "en" | "fr" = "language" in testCase ? testCase.language : "en";
+    detectionResponse = {
+      feedback: findings.map(([quote, replacement]) => ({
+        kind: "language_error",
+        sentenceId: "s1",
+        category: "grammar",
+        quote,
+        occurrence: 0,
+        replacement,
+        severity: "minor",
+        explanationVi: "Dạng động từ chưa song song với cấu trúc chi phối.",
+      })),
+      coverage: [{ sentenceId: "s1", inspected: true, findingCount: findings.length }],
+    };
+    verificationResponse = (input: unknown) => {
+      const unifiedCandidates = input && typeof input === "object" && "unifiedCandidates" in input &&
+        Array.isArray(input.unifiedCandidates)
+        ? input.unifiedCandidates as Array<{
+          candidateId: string;
+          sentenceId: string;
+          hypotheses: Array<{ id: string }>;
+        }>
+        : [];
+      return {
+        verifications: candidatesFrom(input).map(({ feedbackId, sentenceId }) => ({
+          feedbackId,
+          sentenceId,
+          correction: confirmedCorrection(),
+          references: [],
+        })),
+        unifiedDecisions: unifiedCandidates.map(candidate => ({
+          candidateId: candidate.candidateId,
+          sentenceId: candidate.sentenceId,
+          kind: "revise",
+          hypothesisId: candidate.hypotheses[0].id,
+          evidence: {
+            quote: source,
+            reasonVi: "Toàn bộ cấu trúc phối hợp cần được sửa cùng nhau.",
+          },
+          semanticReview: {
+            grammar: "pass",
+            meaning: "pass",
+            scope: "pass",
+            completeness: "pass",
+            participants: "preserved",
+            polarity: "preserved",
+            actions: "preserved",
+            intent: "preserved",
+            reasonVi: "Giữ nguyên chủ thể, ý định và quan hệ giữa hai hành động.",
+          },
+          revision: {
+            anchor: { quote: source },
+            replacement: corrected,
+            category: "grammar",
+            explanationVi: "Sửa đồng bộ dạng động từ trong cùng cấu trúc.",
+          },
+        })),
+      };
+    };
+
+    generateCalls = 0;
+    const feedback = await assess(source, language ?? "en");
+    const corrections = feedback.filter(item =>
+      item.kind === "language_error" && typeof item.replacement === "string" && !!item.anchor);
+    assert.equal(corrections.length, 1);
+    const correction = corrections[0];
+    assert.ok(correction && correction.kind === "language_error" && correction.anchor &&
+      typeof correction.replacement === "string");
+    const applied = source.slice(0, correction.anchor.start) + correction.replacement +
+      source.slice(correction.anchor.end);
+    assert.equal(applied, corrected);
+    assert.equal(correction.verificationStatus, "verified");
+    assert.equal(generateCalls, 2);
+  }
+});
+
+test("UWI07B-FIX preserves verb-complement corrections through legacy and native feedback paths", async () => {
+  const cases = [
+    { source: "I want eat apples.", quote: "eat", detected: "eating", corrected: "I want to eat apples." },
+    { source: "She wants eating apples.", quote: "eating", detected: "eaten", corrected: "She wants to eat apples." },
+    { source: "He decided go home.", quote: "go", detected: "going", corrected: "He decided to go home." },
+    { source: "She enjoys to swim.", quote: "to swim", detected: "to swimming", corrected: "She enjoys swimming." },
+    { source: "He can to swim.", quote: "to swim", detected: "to swimming", corrected: "He can swim." },
+    { source: "I need to studying.", quote: "studying", detected: "studied", corrected: "I need to study." },
+    { source: "I look forward to meet you.", quote: "meet", detected: "to meet", corrected: "I look forward to meeting you." },
+  ];
+
+  for (const mode of ["legacy", "native"] as const) {
+    process.env.WRITING_UNIFIED_RESOLVER_ENABLED = mode === "native" ? "true" : "false";
+    for (const { source, quote, detected, corrected } of cases) {
+      generateCalls = 0;
+      detectionResponse = {
+        feedback: [{
+          kind: "language_error",
+          sentenceId: "s1",
+          category: "grammar",
+          errorCode: "GRAM_VERB_FORM",
+          quote,
+          occurrence: 0,
+          replacement: detected,
+          severity: "minor",
+          explanationVi: "Dạng bổ ngữ động từ cần phù hợp với cấu trúc chi phối.",
+        }],
+        coverage: [{ sentenceId: "s1", inspected: true, findingCount: 1 }],
+      };
+      verificationResponse = (input: unknown) => {
+        const legacyVerifications = candidatesFrom(input).map(({ feedbackId, sentenceId }) => ({
+          feedbackId,
+          sentenceId,
+          correction: {
+            verdict: "revised",
+            analysis: confirmedCorrection().analysis,
+            evidenceQuote: source,
+            reasonCode: "CORRECTION_UNSUPPORTED",
+            reasonVi: "Dạng động từ chưa khớp với cấu trúc bổ ngữ trong câu.",
+            revision: {
+              quote: source,
+              replacement: corrected,
+              category: "grammar",
+              errorCode: "GRAM_VERB_FORM",
+              explanationVi: "Điều chỉnh dấu hiệu nguyên mẫu và dạng động từ theo cấu trúc.",
+            },
+          },
+          references: [],
+        }));
+        if (mode !== "native") return { verifications: legacyVerifications };
+
+        const unifiedCandidates = input && typeof input === "object" &&
+          "unifiedCandidates" in input && Array.isArray(input.unifiedCandidates)
+          ? input.unifiedCandidates as Array<{candidateId: string; sentenceId: string; hypotheses: Array<{id: string}>}>
+          : [];
+        return {
+          verifications: legacyVerifications,
+          unifiedDecisions: unifiedCandidates.map(candidate => ({
+            candidateId: candidate.candidateId,
+            sentenceId: candidate.sentenceId,
+            kind: "revise",
+            hypothesisId: candidate.hypotheses[0].id,
+            evidence: { quote: source, reasonVi: "Toàn bộ câu xác định cấu trúc bổ ngữ cần dùng." },
+            semanticReview: {
+              grammar: "pass",
+              meaning: "pass",
+              scope: "pass",
+              completeness: "pass",
+              participants: "preserved",
+              polarity: "preserved",
+              actions: "preserved",
+              intent: "preserved",
+              reasonVi: "Giữ nguyên chủ thể, phủ định, hành động và ý định của câu.",
+            },
+            revision: {
+              anchor: { quote: source },
+              replacement: corrected,
+              category: "grammar",
+              errorCode: "GRAM_VERB_FORM",
+              explanationVi: "Điều chỉnh dấu hiệu nguyên mẫu và dạng động từ theo cấu trúc.",
+            },
+          })),
+        };
+      };
+
+      const feedback = await assess(source);
+      const visible = feedback.filter(item =>
+        item.kind !== "language_error" || item.verificationStatus === "verified");
+      const corrections = visible.filter((item): item is Extract<typeof item, {kind:"language_error"}> =>
+        item.kind === "language_error");
+      assert.equal(corrections.length, 1, `${mode}: ${source}`);
+      const correction = corrections[0];
+      assert.ok(correction.anchor && typeof correction.replacement === "string");
+      assert.equal(correction.errorCode, "GRAM_VERB_FORM");
+      const applied = source.slice(0, correction.anchor.start) + correction.replacement +
+        source.slice(correction.anchor.end);
+      assert.equal(applied, corrected, `${mode}: ${source}`);
+      assert.equal(generateCalls, 2, `${mode}: ${source}`);
+      assert.equal(knowledgeCalls, 0, `${mode}: ${source}`);
+      assert.match(detectionInstructions, /to-infinitive .* bare infinitive .* to là giới từ/u);
+      assert.match(verificationInstructions, /to-infinitive .* bare infinitive .* to là giới từ/u);
+    }
+  }
+});
+
+test("UWI07B-FIX does not flag a valid to-infinitive", async () => {
+  for (const mode of ["legacy", "native"] as const) {
+    generateCalls = 0;
+    process.env.WRITING_UNIFIED_RESOLVER_ENABLED = mode === "native" ? "true" : "false";
+    detectionResponse = { feedback: [], coverage: [{ sentenceId: "s1", inspected: true, findingCount: 0 }] };
+    const feedback = await assess("I want to eat apples.");
+    assert.equal(feedback.some(item => item.kind === "language_error"), false);
+    assert.equal(generateCalls, 1);
+    assert.equal(knowledgeCalls, 0);
+  }
+});
+
+test("UWI-07C-01 accepts a quote-only shared revision through the single native contract", async () => {
+  process.env.WRITING_UNIFIED_RESOLVER_ENABLED = "true";
+  const source = "She decided studying harder and improving her writing skills.";
+  const corrected = "She decided to study harder and improve her writing skills.";
+  detectionResponse = {
+    feedback: [
+      {
+        kind: "language_error",
+        sentenceId: "s1",
+        category: "grammar",
+        errorCode: "GRAM_VERB_FORM",
+        quote: "studying",
+        occurrence: 0,
+        replacement: "to study",
+        severity: "minor",
+        explanationVi: "Dạng động từ chưa phù hợp.",
+      },
+      {
+        kind: "language_error",
+        sentenceId: "s1",
+        category: "grammar",
+        errorCode: "GRAM_VERB_FORM",
+        quote: "improving",
+        occurrence: 0,
+        replacement: "improve",
+        severity: "minor",
+        explanationVi: "Dạng động từ chưa song song.",
+      },
+    ],
+    coverage: [{ sentenceId: "s1", inspected: true, findingCount: 2 }],
+  };
+  verificationResponse = (input: unknown) => {
+    const candidates = candidatesFrom(input);
+    const unifiedCandidates = input && typeof input === "object" &&
+      "unifiedCandidates" in input && Array.isArray(input.unifiedCandidates)
+      ? input.unifiedCandidates as Array<{ candidateId: string }>
+      : [];
+    return {
+      verifications: candidates.map(({ feedbackId, sentenceId }) => ({
+        feedbackId,
+        sentenceId,
+        correction: confirmedCorrection(),
+        references: [],
+      })),
+      decisions: [{
+        candidateId: unifiedCandidates[0]?.candidateId,
+        kind: "revise",
+        evidence: {
+          quote: source,
+          reasonVi: "The complete source span grounds the shared verb correction.",
+        },
+        semanticReview: {
+          passed: true,
+          reasonVi: "Both coordinated actions and the original intent remain unchanged.",
+        },
+        revision: {
+          quote: source,
+          replacement: corrected,
+          explanationVi: "The coordinated verb forms are corrected together.",
+        },
+      }],
+    };
+  };
+
+  const feedback = await assess(source);
+  const corrections = feedback.filter((item): item is Extract<typeof item, { kind: "language_error" }> =>
+    item.kind === "language_error" && item.verificationStatus === "verified",
+  );
+  assert.equal(corrections.length, 1);
+  const correction = corrections[0];
+  assert.ok(correction.anchor && correction.replacement !== undefined);
+  assert.equal(source.slice(0, correction.anchor.start) + correction.replacement +
+    source.slice(correction.anchor.end), corrected);
+  assert.equal(generateCalls, 2);
+  assert.equal(knowledgeCalls, 0);
 });
