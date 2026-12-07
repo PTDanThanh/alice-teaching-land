@@ -26,6 +26,7 @@ import { runDetectionStage } from "./pipeline/detection-stage";
 import { projectHypothesisContext, planCompetingReplacements, registerLegacyCandidates, projectLegacyCandidates, commitLegacyOutcomes, readLegacyOutcomes } from "./pipeline/candidate-registry";
 import { runCandidateLifecycle } from "./pipeline/candidate-lifecycle";
 import { runVerificationStage } from "./pipeline/verification-stage";
+import { planUnifiedResolutions, commitUnifiedResolutions, projectUnifiedFeedback } from "./pipeline/correction-resolver";
 import { runRecoveryStage } from "./pipeline/recovery-stage";
 import { buildFinalFeedback } from "./pipeline/final-feedback-builder";
 
@@ -173,7 +174,20 @@ export async function assessWriting(
     outcomeOrder = feedback.map(f => f.id);
     outcomesCommitted = true;
   };
-  const readOutcomes = () => readLegacyOutcomes(registry, outcomeOrder, nonLanguageOutcomes);
+  let nativeOutcomes: WritingFeedback[] | undefined;
+  const readOutcomes = () => nativeOutcomes ?? readLegacyOutcomes(registry, outcomeOrder, nonLanguageOutcomes);
+  const commitNative = (raw: unknown, other: WritingFeedback[], unavailable = false) => {
+    const originals = candidates.map(c => c.item.feedback);
+    const plan = planUnifiedResolutions(registry, text, context.sentences, raw, (id, edit) => {
+      const c = candidates.find(c => c.item.feedback.id === id);
+      if (!c || c.item.feedback.kind !== "language_error") return false;
+      const {replacement, ...anchor} = edit;
+      return validateCorrectionScope({...c.item.feedback, anchor, replacement}, c.item.sentenceId, text, context.sentences, prompt.language).safe;
+    }, [], unavailable);
+    commitUnifiedResolutions(registry, plan);
+    nativeOutcomes = projectUnifiedFeedback(registry, [...originals.filter(f => f.kind === "language_error"), ...other.filter(f => f.kind !== "language_error")]);
+    outcomesCommitted = true;
+  };
   let counts: VerificationCounts = {
     confirmed: 0,
     revised: 0,
@@ -210,7 +224,8 @@ export async function assessWriting(
       );
       verificationProvider = verification.provider;
       verificationOutcome = "ok";
-      commitOutcomes(verification.result.feedback);
+      if (verification.nativeDecisions !== undefined) commitNative(verification.nativeDecisions, verification.result.feedback);
+      else commitOutcomes(verification.result.feedback);
       counts = verification.result.counts;
       referenceDecisionCodeCounts =
         verification.result.referenceDecisionCodeCounts;
@@ -333,7 +348,10 @@ export async function assessWriting(
             ? error.name
             : "UNKNOWN_ERROR";
       verificationOutcome = errorCode;
-      if (!outcomesCommitted) commitOutcomes(fallbackFeedback());
+      if (!outcomesCommitted) {
+      if (process.env.WRITING_UNIFIED_RESOLVER_ENABLED === "true") commitNative([], fallbackFeedback(), true);
+      else commitOutcomes(fallbackFeedback());
+    }
       log("Verification Unavailable", {
         requestId: revisionId,
         errorCode,
@@ -403,7 +421,10 @@ export async function assessWriting(
     }
   }
 
-  if (!outcomesCommitted) commitOutcomes(fallbackFeedback());
+  if (!outcomesCommitted) {
+      if (process.env.WRITING_UNIFIED_RESOLVER_ENABLED === "true") commitNative([], fallbackFeedback(), true);
+      else commitOutcomes(fallbackFeedback());
+    }
   const finalResult = buildFinalFeedback(
     context,
     lifecycle.consolidated,

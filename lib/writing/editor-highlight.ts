@@ -87,14 +87,13 @@ export function buildWritingHighlights(
   const decorations: Decoration[] = [];
   for (const item of feedback) {
     if (item.kind !== "language_error") continue;
-    if (item.verificationStatus === "unsafe") continue;
+    if (item.verificationStatus !== "verified") continue;
     if (!item.anchor) continue;
     const range = mapWritingAnchor(doc, sourceText, item.anchor);
     if (!range) continue;
-    const status = item.verificationStatus === "verified" ? "verified" : "unverified";
     decorations.push(Decoration.inline(range.from, range.to, {
-      class: `writing-feedback-highlight writing-feedback-highlight--${status}`,
-      "data-writing-highlight": status,
+      class: "writing-feedback-highlight writing-feedback-highlight--verified",
+      "data-writing-highlight": "error",
     }));
   }
   return decorations.length ? DecorationSet.create(doc, decorations) : DecorationSet.empty;

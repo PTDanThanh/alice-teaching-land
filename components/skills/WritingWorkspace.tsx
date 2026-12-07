@@ -51,23 +51,15 @@ function FeedbackList({ feedback, revisionId, assessmentStatus }: {
     });
   }, [assessmentStatus, feedback.length, revisionId]);
 
+  const visibleFeedback = feedback.filter(item => item.kind !== "language_error" || item.verificationStatus === "verified");
   return <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-5" aria-label="Phản hồi AI">
     <h2 className="font-semibold">Nhận xét bài viết</h2>
-    {!feedback.length && <p className="text-slate-600">Chưa có nhận xét AI cho lần kiểm tra này.</p>}
-    <ul className="space-y-3">{feedback.map((item) => {
+    {!visibleFeedback.length && <p className="text-slate-600">Chưa có nhận xét AI cho lần kiểm tra này.</p>}
+    <ul className="space-y-3">{visibleFeedback.map((item) => {
       const label = item.kind === "language_error" ? category[item.category]
         : item.kind === "prompt_requirement" ? "Yêu cầu đề bài" : "Gợi ý phong cách";
-      const verificationLabel = item.kind === "language_error"
-        ? item.verificationStatus === "verified" ? "Đã xác minh"
-          : item.verificationStatus === "unverified" ? "Chưa được xác minh"
-            : item.verificationStatus === "unsafe" ? "Phạm vi sửa không an toàn" : undefined
-        : undefined;
       return <li key={item.id} className="rounded-xl border border-slate-200 p-4">
         <p className="text-sm font-semibold text-violet-700">{label}</p>
-        {verificationLabel && <p className={`mt-1 text-xs font-medium ${item.kind === "language_error" && item.verificationStatus === "unsafe" ? "text-red-700" : "text-amber-700"}`}>
-          {verificationLabel}
-          {item.kind === "language_error" && item.verificationStatus === "unsafe" && " — hãy xem lại thủ công."}
-        </p>}
         {"anchor" in item && item.anchor && <p className="mt-1 font-medium">
           {item.anchor.quote}{!("verificationStatus" in item && item.verificationStatus === "unsafe") &&
             item.replacement !== undefined && (item.replacement ? ` → ${item.replacement}` : " → Bỏ cụm này")}

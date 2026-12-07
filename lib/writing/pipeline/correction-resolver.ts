@@ -50,3 +50,16 @@ export function commitUnifiedResolutions(registry: CandidateRegistry, plan: Read
   for (const c of candidates) { const r = plan.get(c.id)!; if ((r.kind === "accepted" || r.kind === "unverified") && !c.hypotheses.some(h => h.id === r.hypothesisId)) throw new Error("UNKNOWN_HYPOTHESIS"); }
   for (const c of candidates) registry.resolve(c.id,plan.get(c.id)!);
 }
+
+import type { WritingFeedback } from "../types";
+// Native outcomes deliberately do not inherit legacy citations.
+export function projectUnifiedFeedback(registry: CandidateRegistry, originals: readonly WritingFeedback[]): WritingFeedback[] {
+  return originals.flatMap<WritingFeedback>(f => {
+    if (f.kind !== "language_error") return [f];
+    const c = registry.get(f.id); const r = c?.resolution;
+    if (!c || !r || (r.kind !== "accepted" && r.kind !== "unverified")) return [];
+    const h = r.kind === "accepted" && r.revision ? r.revision : c.hypotheses.find(h => h.id === r.hypothesisId);
+    if (!h) return [];
+    return [{...f, anchor:{...h.anchor}, replacement:h.replacement, category:h.category, errorCode:h.errorCode, explanationVi:h.explanationVi, references:undefined, verificationStatus:r.kind === "accepted" ? "verified" : "unverified"}];
+  });
+}

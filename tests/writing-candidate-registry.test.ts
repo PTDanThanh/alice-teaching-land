@@ -239,3 +239,20 @@ test("UWI05 dependent group loses actionability when a member is missing", () =>
   const d = {...decisionIdentity,kind:"accept",hypothesisId:"h1",evidence:decisionEvidence};
   assert.equal(planUnifiedResolutions(r,text,decisionSentences,[d],()=>true,[["c1","missing"]]).get("c1")?.kind,"suppressed");
 });
+
+import { projectUnifiedFeedback } from "../lib/writing/pipeline/correction-resolver";
+test("UWI05 native projection uses selected hypothesis and drops stale references", () => {
+  const r = new CandidateRegistry(text); r.register("c1","s1",anchor,[a,b]);
+  const d = {...decisionIdentity,kind:"accept",hypothesisId:"h2",evidence:{...b.anchor,reasonVi:decisionEvidence.reasonVi}};
+  commitUnifiedResolutions(r,planUnifiedResolutions(r,text,decisionSentences,[d],()=>true));
+  const f = {id:"c1",revisionId:"r1",kind:"language_error" as const,status:"open" as const,severity:"minor" as const,category:a.category,anchor,replacement:a.replacement,explanationVi:a.explanationVi};
+  const result = projectUnifiedFeedback(r,[f])[0];
+  assert.equal(result.kind,"language_error");
+  if(result.kind === "language_error") { assert.equal(result.category,b.category); assert.equal(result.verificationStatus,"verified"); assert.equal(result.references,undefined); }
+});
+test("UWI05 native projection omits unresolved and no-error candidates", () => {
+  const r = new CandidateRegistry(text); r.register("c1","s1",anchor,[a]);
+  commitUnifiedResolutions(r,planUnifiedResolutions(r,text,decisionSentences,[],()=>true));
+  const f = {id:"c1",revisionId:"r1",kind:"language_error" as const,status:"open" as const,severity:"minor" as const,category:a.category,anchor,replacement:a.replacement,explanationVi:a.explanationVi};
+  assert.deepEqual(projectUnifiedFeedback(r,[f]),[]);
+});

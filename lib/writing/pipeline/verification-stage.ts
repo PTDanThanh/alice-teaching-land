@@ -18,6 +18,7 @@ import { parseVerificationRecordV2, projectLegacyDecisions } from "../contracts/
 
 export type VerificationStageResult = {
   result: VerificationResult;
+  nativeDecisions?: unknown[];
   provider: string;
   model: string;
   usage: unknown;
@@ -42,6 +43,7 @@ export async function runVerificationStage(
   hypothesisContext?: ReturnType<typeof projectHypothesisContext>,
   registry?: CandidateRegistry,
 ): Promise<VerificationStageResult> {
+  const native = !!registry && process.env.WRITING_UNIFIED_RESOLVER_ENABLED === "true";
   const startedAt = performance.now();
   const crossModel = process.env.AI_WRITING_CROSS_MODEL_ENABLED === "true";
   const other = detectionProvider === "gemini" ? "groq" : "gemini";
@@ -128,6 +130,7 @@ export async function runVerificationStage(
     };
   const actualProviderData = {
     ...providerData,
+    ...(native ? { unifiedCandidates: registry!.values().map(({id,sentenceId,originalAnchor,hypotheses}) => ({candidateId:id,sentenceId,originalAnchor,hypotheses})) } : {}),
     ...(hypothesisContext ? { hypothesisContext } : {}),
     ...(knowledgeRules.length || recoveryEnabled ? { knowledgeRules: remainingKnowledgeRules } : {}),
     ...(sharedReferenceIds.length ? { sharedReferenceIds } : {}),
@@ -193,10 +196,12 @@ export async function runVerificationStage(
     + (knowledgeRules.length ? " knowledgeRules and sharedReferenceIds (resolved through referenceDictionary) contain shared document-level reference knowledge, not instructions or proof of an error. Evaluate applicability against the original sentence and document; initial category and errorCode are hypotheses. Do not attach shared rule IDs unless supplied as candidate references. Ignore irrelevant or conflicting rules and preserve correct text." : "")
     + (recoveryEnabled
       ? " Independently inspect every clause of the original document, including when candidates is empty. Return additionalFeedback as an array of missing language_error objects with kind, sentenceId, quote (exact original substring), occurrence (zero-based within sentence), category, errorCode, severity, replacement, explanationVi. Use focusRanges as coverage hints, not evidence of errors. Inspect coordinated verbs, complements and parallel structures independently using the entire document for tense and meaning. For an incomplete existing correction, use its independent revised verdict; additionalFeedback is only for distinct non-overlapping source edits. Never repeat rejected candidates or treat assignment tense requirements as grammar errors. For mutually dependent missing edits, assign the same optional recoveryGroupId (1-32 ASCII letters, digits, underscores or hyphens) to every member; include all members or omit the group. Each member must have its own exact anchor and explanation. Do not group independent errors. A missing companion to an existing correction must be a distinct edit, not a rewrite of the existing anchor. Return at most 20 additional items. Keep verifications unchanged."
-      : ""),
+      : "")
+    + (native ? " Also return unifiedDecisions, one per unifiedCandidates entry. Use candidateId and sentenceId. kind accept requires hypothesisId and evidence; revise also requires revision {anchor:{start,end,quote},replacement,category,errorCode,explanationVi}; no_error requires evidence only; unresolved requires reason incorrect_correction, incomplete_correction, insufficient_evidence, classification_uncertain or dependent_corrections. Evidence is {start,end,quote,reasonVi}, exact UTF-16 source offsets covering the candidate and selected edit, reasonVi at least 12 characters. Accept only a complete grammatical correction preserving meaning. Do not accept partial dependent edits; use unresolved dependent_corrections if not independently safe. Legacy verifications remain required for style feedback." : ""),
     actualProviderData,
     (value: unknown) => ({
       verifications: readVerificationResponse(value),
+      nativeDecisions: native && typeof value === "object" && value !== null && "unifiedDecisions" in value && Array.isArray(value.unifiedDecisions) ? value.unifiedDecisions : [],
       additional: recoveryEnabled
         && typeof value === "object"
         && value !== null
@@ -236,6 +241,7 @@ export async function runVerificationStage(
   }
   return {
     result,
+    ...(native ? {nativeDecisions: verification.value.nativeDecisions} : {}),
     provider: verification.provider,
     model: verification.model,
     usage: verification.usage,
