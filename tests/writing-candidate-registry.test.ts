@@ -211,3 +211,31 @@ test("UWI04 phase 3 legacy rejection never becomes no_error and shadow projectio
   assert.equal(projectLegacyDecisions([{...record, correction: {...record.correction, verdict: "confirmed"}}], [f], registry, text, decisionSentences)[0].kind, "accept");
   assert.equal(registry.get("c1")?.resolution.kind, "pending");
 });
+
+import { planUnifiedResolutions, commitUnifiedResolutions } from "../lib/writing/pipeline/correction-resolver";
+test("UWI05 selects grounded hypothesis and commits immutable terminal state", () => {
+  const r = new CandidateRegistry(text); r.register("c1","s1",anchor,[a,b]);
+  const d = {...decisionIdentity,kind:"accept",hypothesisId:"h2",evidence:{...b.anchor,reasonVi:decisionEvidence.reasonVi}};
+  const p = planUnifiedResolutions(r,text,decisionSentences,[d],()=>true);
+  assert.equal(r.get("c1")?.resolution.kind,"pending");
+  commitUnifiedResolutions(r,p);
+  assert.equal(r.get("c1")?.resolution.kind,"accepted");
+  assert.throws(()=>commitUnifiedResolutions(r,p));
+});
+test("UWI05 competing accepted replacements are suppressed without order preference", () => {
+  const r = new CandidateRegistry(text); r.register("c1","s1",anchor,[a]); r.register("c2","s1",anchor,[{...a,id:"h3",replacement:"to eat"}]);
+  const d = {...decisionIdentity,kind:"accept",hypothesisId:"h1",evidence:decisionEvidence};
+  const p = planUnifiedResolutions(r,text,decisionSentences,[d,{...d,candidateId:"c2",hypothesisId:"h3"}],()=>true);
+  assert.equal(p.get("c1")?.kind,"suppressed"); assert.equal(p.get("c2")?.kind,"suppressed");
+});
+test("UWI05 explicit incomplete correction differs from provider failure", () => {
+  const r = new CandidateRegistry(text); r.register("c1","s1",anchor,[a]);
+  assert.equal(planUnifiedResolutions(r,text,decisionSentences,[{...decisionIdentity,kind:"unresolved",reason:"incomplete_correction"}],()=>true).get("c1")?.kind,"unresolved");
+  assert.equal(planUnifiedResolutions(r,text,decisionSentences,[],()=>true,[],true).get("c1")?.kind,"unverified");
+  assert.equal(planUnifiedResolutions(r,text,decisionSentences,[],()=>false,[],true).get("c1")?.kind,"suppressed");
+});
+test("UWI05 dependent group loses actionability when a member is missing", () => {
+  const r = new CandidateRegistry(text); r.register("c1","s1",anchor,[a]);
+  const d = {...decisionIdentity,kind:"accept",hypothesisId:"h1",evidence:decisionEvidence};
+  assert.equal(planUnifiedResolutions(r,text,decisionSentences,[d],()=>true,[["c1","missing"]]).get("c1")?.kind,"suppressed");
+});

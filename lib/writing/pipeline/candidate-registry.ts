@@ -1,3 +1,4 @@
+import type { DecisionEvidence, DecisionRevision } from "../contracts/verification-contract";
 import type { WritingFeedback, WritingTextAnchor } from "../types";
 
 type LanguageError = Extract<WritingFeedback, { kind: "language_error" }>;
@@ -12,6 +13,9 @@ export type CorrectionHypothesis = Readonly<{
 }>;
 export type CandidateResolution =
   | Readonly<{ kind: "pending" }>
+  | Readonly<{ kind: "accepted"; hypothesisId: string; evidence: DecisionEvidence; revision?: DecisionRevision }>
+  | Readonly<{ kind: "no_error"; evidence: DecisionEvidence }>
+  | Readonly<{ kind: "suppressed"; reason: "conflict" | "unsafe_scope" | "dependent_corrections" }>
   // Transitional outcome: preserve the existing verifier DTO without claiming new evidence.
   | Readonly<{ kind: "legacy_outcome"; feedback: LanguageError | null }>
   | Readonly<{ kind: "unverified"; hypothesisId: string; reason: "legacy_unverified" | "provider_unavailable" | "secondary" }>
@@ -68,11 +72,11 @@ export function createRegistryCandidate(text: string, id: string, sentenceId: st
 
 export function resolvePendingCandidate(candidate: RegistryCandidate, resolution: Exclude<CandidateResolution, { kind: "pending" }>): RegistryCandidate {
   if (candidate.resolution.kind !== "pending") throw new Error("INVALID_TRANSITION");
-  if (resolution.kind === "unverified" && !candidate.hypotheses.some(h => h.id === resolution.hypothesisId)) throw new Error("UNKNOWN_HYPOTHESIS");
+  if ((resolution.kind === "unverified" || resolution.kind === "accepted") && !candidate.hypotheses.some(h => h.id === resolution.hypothesisId)) throw new Error("UNKNOWN_HYPOTHESIS");
   if (resolution.kind === "legacy_outcome" && resolution.feedback && resolution.feedback.id !== candidate.id) throw new Error("MISMATCHED_FEEDBACK_ID");
   const snapshot = resolution.kind === "legacy_outcome"
     ? { ...resolution, feedback: resolution.feedback ? freezeSnapshot(structuredClone(resolution.feedback)) : null }
-    : { ...resolution };
+    : freezeSnapshot(structuredClone(resolution));
   return Object.freeze({ ...candidate, resolution: Object.freeze(snapshot) });
 }
 
