@@ -58,10 +58,8 @@ test('task feedback separate from language edits and projected without anchor',a
 });
 
 import { MAX_WRITING_FEEDBACK } from '../lib/writing/types';
-import { MAX_WRITING_FEEDBACK as legacyFeedbackLimit } from '../lib/writing/detection-contract';
-test('shared feedback limit preserves legacy export and LFA envelope boundary', () => {
+test('shared feedback limit preserves LFA envelope boundary', () => {
   assert.equal(MAX_WRITING_FEEDBACK, 20);
-  assert.equal(legacyFeedbackLimit, MAX_WRITING_FEEDBACK);
   const words = Array.from({length: MAX_WRITING_FEEDBACK + 1}, (_, i) => `word${i}x`);
   const source = words.join(' ');
   const feedback = words.map(word => edit(word, `${word}y`));

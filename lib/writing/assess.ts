@@ -1,5 +1,4 @@
 import "server-only";
-import { performance } from "node:perf_hooks";
 import { randomUUID } from "node:crypto";
 import { WRITING_WORD_LIMIT_CRITERION, type WritingFeedback, type WritingPromptSnapshot } from "./types";
 import { countWritingWords, createAssessmentContext, type AssessmentSnapshot } from "./pipeline/assessment-context";
@@ -34,7 +33,6 @@ export async function assessWriting(
   prompt: Omit<WritingPromptSnapshot, "promptId">,
   revisionId: string,
 ): Promise<WritingFeedback[]> {
-  const started = performance.now();
   const wordLimitFeedback = makeWordLimitFeedback(text, prompt, revisionId);
   const context = createAssessmentContext(
     text,
@@ -43,10 +41,6 @@ export async function assessWriting(
     wordLimitFeedback,
   );
 
-  if (process.env.WRITING_LFA_ENABLED === "true") {
-    const { runLLMFirstProduction } = await import("./pipeline/llm-first-production");
-    return runLLMFirstProduction(context);
-  }
-  const { runLegacyAssessment } = await import("./pipeline/legacy-assessment");
-  return runLegacyAssessment(context, started);
+  const { runLLMFirstProduction } = await import("./pipeline/llm-first-production");
+  return runLLMFirstProduction(context);
 }
