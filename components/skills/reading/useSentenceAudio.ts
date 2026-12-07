@@ -158,7 +158,7 @@ export function useSentenceAudio(
     sessionRef.current = session;
 
     // ---------------------------------------------------------
-    // CHECK ACTIVE PLAYBACK
+    // KIỂM TRA PHÁT LẠI ĐANG HOẠT ĐỘNG
     // ---------------------------------------------------------
 
     function isCurrent(): boolean {
@@ -170,7 +170,7 @@ export function useSentenceAudio(
     }
 
     // ---------------------------------------------------------
-    // HANDLE PLAYBACK ERROR
+    // XỬ LÝ LỖI PHÁT
     // ---------------------------------------------------------
 
     function failed() {
@@ -184,7 +184,7 @@ export function useSentenceAudio(
     }
 
     // ---------------------------------------------------------
-    // AUDIO EVENTS
+    // SỰ KIỆN ÂM THANH
     // ---------------------------------------------------------
 
     audio.onplaying = () => {

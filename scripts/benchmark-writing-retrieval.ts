@@ -40,7 +40,7 @@ async function main() {
   const oldKeyword = process.env.WRITING_PRE_KEYWORD_ENABLED;
   const oldVector = process.env.WRITING_PRE_VECTOR_ENABLED;
   try {
-    // Seed the existing connector cache to bypass its legacy dropIndex migration.
+    // Khởi tạo cache connector hiện có để bỏ qua migration dropIndex cũ.
     await mongoose.connect(uri, { bufferCommands: false, autoIndex: false, autoCreate: false, serverSelectionTimeoutMS: 5000 });
     globalThis.mongooseCache = { conn: mongoose, promise: Promise.resolve(mongoose) };
     const db = mongoose.connection.db;

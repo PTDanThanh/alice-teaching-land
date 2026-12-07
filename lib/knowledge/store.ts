@@ -149,7 +149,7 @@ export async function commitKnowledgeChunk(id: string, actor: string, excluded: 
       upsert: true,
     },
   })), { ordered: false });
-  // A replay still counts entries created by this import before a partial failure.
+  // Khi chạy lại, vẫn tính các mục do lần nhập này tạo ra trước khi xảy ra lỗi một phần.
   const inserted = await entries.countDocuments({
     _id: { $in: rows.map((row) => row.entryId) }, "source.importId": id,
   });

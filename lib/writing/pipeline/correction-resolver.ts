@@ -3,8 +3,8 @@ import { simulateAtomicEdits, type AtomicEdit } from "../correction/atomic-edit"
 import type { CandidateRegistry, CandidateResolution } from "./candidate-registry";
 
 type Terminal = Exclude<CandidateResolution, {kind: "pending"}>;
-// Pure planning: the caller must supply the existing scope validator. No linguistic
-// winner is inferred from order, similarity, or a successful structural simulation.
+// Chỉ lập kế hoạch: bên gọi phải cung cấp trình xác thực phạm vi hiện có. Không suy ra
+// kết luận ngôn ngữ dựa trên thứ tự, độ tương đồng hay mô phỏng cấu trúc thành công.
 export function planUnifiedResolutions(registry: CandidateRegistry, text: string,
   sentences: readonly DecisionSentence[], raw: unknown,
   scopeSafe: (id: string, edit: AtomicEdit) => boolean,
@@ -37,7 +37,7 @@ export function planUnifiedResolutions(registry: CandidateRegistry, text: string
   const conflicts = new Set<string>();
   for (const [id,a] of edits) for (const [other,b] of edits) if (id !== other && a.start < b.end && b.start < a.end) { conflicts.add(id); conflicts.add(other); }
   for (const id of conflicts) suppress(id,"conflict");
-  // Explicit groups only; propagate failures across intersecting groups.
+  // Chỉ dùng các nhóm được chỉ định rõ; truyền lỗi qua các nhóm giao nhau.
   let changed = true;
   while (changed) { changed = false; for (const group of groups) if (group.some(id => !edits.has(id))) for (const id of group) if (edits.has(id)) { suppress(id,"dependent_corrections"); changed = true; } }
   if (simulateAtomicEdits(text,[...edits.values()]) === undefined) for (const id of edits.keys()) suppress(id,"conflict");
@@ -46,13 +46,13 @@ export function planUnifiedResolutions(registry: CandidateRegistry, text: string
 export function commitUnifiedResolutions(registry: CandidateRegistry, plan: ReadonlyMap<string, Terminal>): void {
   const candidates = registry.values();
   if (plan.size !== candidates.length || candidates.some(c => c.resolution.kind !== "pending" || !plan.has(c.id))) throw new Error("INVALID_RESOLUTION_BATCH");
-  // Validate every transition before committing any.
+  // Xác thực mọi chuyển trạng thái trước khi commit bất kỳ chuyển trạng thái nào.
   for (const c of candidates) { const r = plan.get(c.id)!; if ((r.kind === "accepted" || r.kind === "unverified") && !c.hypotheses.some(h => h.id === r.hypothesisId)) throw new Error("UNKNOWN_HYPOTHESIS"); }
   for (const c of candidates) registry.resolve(c.id,plan.get(c.id)!);
 }
 
 import type { WritingFeedback } from "../types";
-// Native outcomes deliberately do not inherit legacy citations.
+// Các kết quả gốc được chủ ý không kế thừa trích dẫn cũ.
 export function projectUnifiedFeedback(registry: CandidateRegistry, originals: readonly WritingFeedback[]): WritingFeedback[] {
   return originals.flatMap<WritingFeedback>(f => {
     if (f.kind !== "language_error") return [f];

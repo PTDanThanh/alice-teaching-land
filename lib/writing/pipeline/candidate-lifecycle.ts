@@ -1,4 +1,5 @@
 import "server-only";
+import { alternateRetrievalHypotheses, createHypothesisRetrievalBudget } from "./knowledge-context";
 
 import { randomUUID } from "node:crypto";
 import { performance } from "node:perf_hooks";
@@ -72,6 +73,7 @@ async function retrieveCandidates(
   const candidates: FeedbackCandidate[] = [];
   const diagnostics: RetrievalDiagnostic[] = [];
   const cache = new Map<string, Promise<{ references: WritingRuleReference[]; status: "found" | "empty" | "unavailable" }>>();
+  const extraBudget = createHypothesisRetrievalBudget();
   const counts = { found: 0, empty: 0, unavailable: 0 };
   const shortlist = items.filter(({ feedback }) => feedback.kind !== "prompt_requirement");
   for (let index = 0; index < shortlist.length; index += 2) {
@@ -139,6 +141,22 @@ async function retrieveCandidates(
         cache.set(key, lookup);
       }
       const targeted = await lookup;
+      const alternateReferences: WritingRuleReference[] = [];
+      if (process.env.WRITING_UNIFIED_RESOLVER_ENABLED === "true" && current.kind === "language_error") {
+        for (const h of alternateRetrievalHypotheses(item.hypotheses ?? [], {category, errorCode})) {
+          if (!extraBudget.reserve()) break;
+          try {
+            const raw = await retrieveWritingReferences({
+              requestId: context.requestId, feedbackId: current.id, studentContext: true,
+              language: context.prompt.language, level: context.prompt.level,
+              category: h.category, errorCode: h.errorCode, quote: h.anchor.quote,
+              sentence, replacement: h.replacement, explanation: h.explanationVi,
+            });
+            const matching = raw.filter(ref => isValidReference(ref) && ref.language === context.prompt.language && ref.category === h.category && (!h.errorCode || ref.errorCode === h.errorCode));
+            alternateReferences.push(...matching.slice(0, 2));
+          } catch { /* Primary retrieval remains available. */ }
+        }
+      }
       // Shared rules are hypotheses, not validated citations. Match the original
       // sentence against multi-token incorrect examples, not the proposed edit.
       const tokens = (value: string) => value.normalize("NFC").toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
@@ -153,7 +171,7 @@ async function retrieveCandidates(
         .map(rule => ({ ...rule, source: "metadata" as const }))
         .filter(isValidReference) : [];
       const pool = new Map<string, WritingRuleReference>();
-      for (const rule of [...shared, ...targeted.references]) {
+      for (const rule of [...shared, ...alternateReferences, ...targeted.references]) {
         const previous = pool.get(rule.entryId);
         if (!previous || rule.version >= previous.version) pool.set(rule.entryId, rule);
       }

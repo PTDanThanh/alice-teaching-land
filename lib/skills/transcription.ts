@@ -173,7 +173,7 @@ export async function transcribeYouTube(videoUrl: string, language: "en" | "fr")
     if ((await stat(path.join(dir, source))).size > MAX_SOURCE_BYTES) throw new TranscriptionError("Audio vượt quá 80MB.");
     const wav = path.join(dir, "input.wav");
     await run(ffmpeg, ["-nostdin", "-hide_banner", "-loglevel", "error", "-y", "-i", path.join(dir, source), "-vn", "-ac", "1", "-ar", "16000", "-c:a", "pcm_s16le", wav], dir, 90_000, deadline);
-    // whisper-cli creates <output-base>.srt when -osrt is set.
+    // whisper-cli tạo tệp <output-base>.srt khi đặt -osrt.
     const outBase = path.join(dir, "transcript");
     await run(whisper, ["-m", model, "-f", wav, "-l", language, "-osrt", "-of", outBase], dir, 180_000, deadline);
     const srt = await readFile(`${outBase}.srt`, "utf8");

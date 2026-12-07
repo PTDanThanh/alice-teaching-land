@@ -114,7 +114,7 @@ export type WritingRuleInput = {
 
 export type WritingRuleView = WritingRuleInput & { version: number; searchable: boolean, updatedAt?: string };
 
-// Document import contracts
+// Hợp đồng nhập tài liệu
 export type ImportedNote = {
   index: number;
   kind: "error" | "suggestion" | "strength";

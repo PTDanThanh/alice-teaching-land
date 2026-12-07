@@ -388,7 +388,7 @@ test("T06 concurrent claim calls return at most one owner", async () => {
     installStorageMock();
     const upload = addUpload();
 
-    // The in-memory conditional update is synchronous; this does not prove MongoDB atomicity.
+    // Cập nhật có điều kiện trong bộ nhớ diễn ra đồng bộ; điều này không chứng minh tính nguyên tử của MongoDB.
     const jobs = await Promise.all([
         claimPendingMaterialScanJob(),
         claimPendingMaterialScanJob(),

@@ -26,6 +26,7 @@ import { runDetectionStage } from "./pipeline/detection-stage";
 import { projectHypothesisContext, planCompetingReplacements, registerLegacyCandidates, projectLegacyCandidates, commitLegacyOutcomes, readLegacyOutcomes } from "./pipeline/candidate-registry";
 import { runCandidateLifecycle } from "./pipeline/candidate-lifecycle";
 import { runVerificationStage } from "./pipeline/verification-stage";
+import { createKnowledgeContext } from "./pipeline/knowledge-context";
 import { planUnifiedResolutions, commitUnifiedResolutions, projectUnifiedFeedback } from "./pipeline/correction-resolver";
 import { runRecoveryStage } from "./pipeline/recovery-stage";
 import { buildFinalFeedback } from "./pipeline/final-feedback-builder";
@@ -174,6 +175,7 @@ export async function assessWriting(
     outcomeOrder = feedback.map(f => f.id);
     outcomesCommitted = true;
   };
+  const knowledgeContext = createKnowledgeContext(candidates.map(c => ({ feedbackId: c.item.feedback.id, references: c.references })), detection.knowledgeRules);
   let nativeOutcomes: WritingFeedback[] | undefined;
   const readOutcomes = () => nativeOutcomes ?? readLegacyOutcomes(registry, outcomeOrder, nonLanguageOutcomes);
   const commitNative = (raw: unknown, other: WritingFeedback[], unavailable = false) => {
@@ -181,11 +183,17 @@ export async function assessWriting(
     const plan = planUnifiedResolutions(registry, text, context.sentences, raw, (id, edit) => {
       const c = candidates.find(c => c.item.feedback.id === id);
       if (!c || c.item.feedback.kind !== "language_error") return false;
-      const {replacement, ...anchor} = edit;
-      return validateCorrectionScope({...c.item.feedback, anchor, replacement}, c.item.sentenceId, text, context.sentences, prompt.language).safe;
+      const { replacement, ...anchor } = edit;
+      return validateCorrectionScope({ ...c.item.feedback, anchor, replacement }, c.item.sentenceId, text, context.sentences, prompt.language).safe;
     }, [], unavailable);
     commitUnifiedResolutions(registry, plan);
     nativeOutcomes = projectUnifiedFeedback(registry, [...originals.filter(f => f.kind === "language_error"), ...other.filter(f => f.kind !== "language_error")]);
+    nativeOutcomes = nativeOutcomes.map(f => {
+      if (f.kind !== "language_error") return f;
+      const legacy = other.find((item): item is Extract<WritingFeedback, { kind: "language_error" }> => item.id === f.id && item.kind === "language_error");
+      const references = knowledgeContext.reconcile(f, legacy, prompt.language);
+      return { ...f, references: references.length ? references : undefined };
+    });
     outcomesCommitted = true;
   };
   let counts: VerificationCounts = {
@@ -349,9 +357,9 @@ export async function assessWriting(
             : "UNKNOWN_ERROR";
       verificationOutcome = errorCode;
       if (!outcomesCommitted) {
-      if (process.env.WRITING_UNIFIED_RESOLVER_ENABLED === "true") commitNative([], fallbackFeedback(), true);
-      else commitOutcomes(fallbackFeedback());
-    }
+        if (process.env.WRITING_UNIFIED_RESOLVER_ENABLED === "true") commitNative([], fallbackFeedback(), true);
+        else commitOutcomes(fallbackFeedback());
+      }
       log("Verification Unavailable", {
         requestId: revisionId,
         errorCode,
@@ -422,9 +430,9 @@ export async function assessWriting(
   }
 
   if (!outcomesCommitted) {
-      if (process.env.WRITING_UNIFIED_RESOLVER_ENABLED === "true") commitNative([], fallbackFeedback(), true);
-      else commitOutcomes(fallbackFeedback());
-    }
+    if (process.env.WRITING_UNIFIED_RESOLVER_ENABLED === "true") commitNative([], fallbackFeedback(), true);
+    else commitOutcomes(fallbackFeedback());
+  }
   const finalResult = buildFinalFeedback(
     context,
     lifecycle.consolidated,

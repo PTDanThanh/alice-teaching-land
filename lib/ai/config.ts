@@ -77,13 +77,13 @@ function optionalReasoningEffort(
   return normalized;
 }
 
-// [STAB-002B] Read task-specific inference configuration.
+// [STAB-002B] Đọc cấu hình suy luận riêng cho tác vụ.
 function readInference(
   task: AITask,
   prefix: string,
   env: NodeJS.ProcessEnv,
 ): Partial<Record<ProviderId, AIInferenceOptions>> {
-  // Do not affect other AI modules.
+  // Không ảnh hưởng đến các module AI khác.
   if (task !== 'writing-assessment') {
     return {};
   }
@@ -115,7 +115,7 @@ export function readConfig(
     throw new AIError('AI_DISABLED');
   }
 
-  // Preserve free-tier policy.
+  // Giữ nguyên chính sách gói miễn phí.
   if (
     env.AI_FREE_TIER_ONLY !== 'true' ||
     env.AI_ALLOW_PAID_PROVIDER !== 'false' ||

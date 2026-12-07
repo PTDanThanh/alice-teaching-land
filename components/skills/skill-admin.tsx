@@ -70,7 +70,7 @@ export default function SkillAdmin() {
       if (!data || typeof data !== "object" || !("transcript" in data) || typeof data.transcript !== "string") {
         throw new Error("Máy chủ trả transcript không hợp lệ.");
       }
-      // Do not overwrite a manually edited transcript or one for another video.
+      // Không ghi đè bản chép lời đã được chỉnh sửa thủ công hoặc thuộc video khác.
       setForm((current) => {
         if (current.youtubeUrl !== requestUrl || current.language !== requestLanguage) return current;
         return { ...current, transcript: data.transcript as string };
@@ -157,7 +157,7 @@ export default function SkillAdmin() {
       const data = await readJson(response);
       if (!response.ok) throw new Error(getErrorMessage(data, "Không lưu được bài luyện nghe"));
 
-      // The write succeeded: close the modal even if list refreshing fails.
+      // Ghi thành công: đóng modal ngay cả khi làm mới danh sách thất bại.
       setModalOpen(false);
       setEditingId(null);
       setForm({ ...emptyForm });
@@ -285,7 +285,7 @@ export default function SkillAdmin() {
         if (!saving && !transcribing) closeModal();
       }}
       onClick={(event) => {
-        // Click on the dialog backdrop, not on its inner content.
+        // Nhấp vào nền của hộp thoại, không phải phần nội dung bên trong.
         if (event.target === event.currentTarget && !saving && !transcribing) closeModal();
       }}
       className="m-auto w-[calc(100%-2rem)] max-w-2xl max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-3xl border border-slate-200 bg-white p-0 text-slate-900 shadow-2xl backdrop:bg-slate-950/50"

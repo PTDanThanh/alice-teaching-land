@@ -19,7 +19,7 @@ export function simulateAtomicEdits(text: string, edits: readonly AtomicEdit[]):
   return result + text.slice(cursor);
 }
 
-// Only decompose when every unchanged gap has a unique alignment. Never infer new anchors.
+// Chỉ phân rã khi mọi khoảng không đổi đều có cách căn chỉnh duy nhất. Không bao giờ suy đoán anchor mới.
 export function decomposeRevision(source: string, corrected: string, anchors: readonly SourceAnchor[]): AtomicEdit[] | undefined {
   if (!anchors.length || anchors.length > 20 || source.length > 600 || corrected.length > 600) return undefined;
   const ordered = [...anchors].sort((a,b) => a.start-b.start);

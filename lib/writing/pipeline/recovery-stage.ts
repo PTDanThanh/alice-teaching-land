@@ -33,7 +33,7 @@ export function runRecoveryStage(
   const rejections: Record<string, number> = {};
   const groupByFeedbackId = new Map<string, string>();
   const membersByGroup = new Map<string, string[]>();
-  // Original anchors are tombstones even if verification removed the candidate.
+  // Các anchor gốc vẫn là dấu xóa, ngay cả khi bước xác minh đã loại bỏ ứng viên.
   const occupied = [...candidates.map(({ item }) => item.feedback), ...final];
   const budget = Math.max(0, context.limit - final.length - reservedPromptCount);
   const proposals: { item: WritingFeedback; recoveryIndex: number; group?: string }[] = [];
@@ -107,7 +107,7 @@ export function runRecoveryStage(
     proposals.push({ item, recoveryIndex, group });
   }
 
-  // Resolve conflicts before selecting any group; never resurrect occupied anchors.
+  // Xử lý xung đột trước khi chọn nhóm; không bao giờ khôi phục các anchor đã bị chiếm.
   const conflicts = new Set<number>();
   for (const proposal of proposals) {
     const item = proposal.item;

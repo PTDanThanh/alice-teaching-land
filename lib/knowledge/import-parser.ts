@@ -109,7 +109,7 @@ function checkXlsxArchive(buffer: Buffer) {
       archive = zip;
       zip.on("error", () => fail("Tệp XLSX không hợp lệ."));
       zip.on("entry", (entry) => {
-        // Count actual decompressed bytes as well as the sizes declared in ZIP headers.
+        // Tính cả số byte thực tế sau giải nén lẫn kích thước khai báo trong header ZIP.
         if (++entries > 512 || total + entry.uncompressedSize > MAX_EXPANDED_BYTES || entry.isEncrypted()) {
           return fail("Tệp Excel mã hóa hoặc vượt giới hạn giải nén.");
         }

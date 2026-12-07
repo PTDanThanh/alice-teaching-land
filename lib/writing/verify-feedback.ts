@@ -194,8 +194,8 @@ function simulateCorrection(
     return undefined;
   }
 
-  // Resolve sentence position using the original anchor.
-  // Avoid replacing the wrong occurrence of repeated text.
+  // Xác định vị trí câu bằng anchor gốc.
+  // Tránh thay nhầm lần xuất hiện của đoạn văn bản bị lặp.
 
   const sentenceStart = sentence.start;
   const sentenceEnd = sentence.end;
@@ -300,8 +300,8 @@ export function validateCorrectionScope(
   const anchorTokens = lexicalTokens(quote, language);
   const replacementTokens = lexicalTokens(feedback.replacement, language);
   const retainedAnchorTokens = longestCommonSubsequenceLength(anchorTokens, replacementTokens);
-  // Detect newly copied multiword context across either edit boundary.
-  // Single-token repetition can be grammatical; do not reject it here.
+  // Phát hiện ngữ cảnh nhiều từ bị sao chép mới qua một trong hai ranh giới chỉnh sửa.
+  // Việc lặp lại một token có thể đúng ngữ pháp; không từ chối trong trường hợp này.
   const prefixTokens = lexicalTokens(unchangedPrefix, language);
   const suffixTokens = lexicalTokens(unchangedSuffix, language);
   const repeatsBoundary = (left: string[], right: string[]) => {
@@ -314,8 +314,8 @@ export function validateCorrectionScope(
     (repeatsBoundary(replacementTokens, suffixTokens) && !repeatsBoundary(anchorTokens, suffixTokens))) {
     return { safe: false, reasonCode: "CORRECTION_BOUNDARY_DUPLICATION", correctedSentence };
   }
-  // An expanded replacement can copy the start of the untouched suffix
-  // and then change its last word (e.g. a coordinated verb).
+  // Phần thay thế được mở rộng có thể sao chép phần đầu của hậu tố không đổi
+  // rồi thay đổi từ cuối (ví dụ: một động từ phối hợp).
   if (replacementTokens.length > anchorTokens.length && suffixTokens.length >= 3) {
     const added = replacementTokens.slice(Math.min(anchorTokens.length, replacementTokens.length));
     if (added.length >= 3 && added.some((_, index) => index + 2 < added.length && added[index] === suffixTokens[0] && added[index + 1] === suffixTokens[1])) {
@@ -363,8 +363,8 @@ function revalidateRevision(
 ): WritingFeedback | undefined {
   const original = candidate.item.feedback;
 
-  // Only language errors support correction revision
-  // in this implementation.
+  // Trong phần triển khai này, chỉ lỗi ngôn ngữ mới hỗ trợ
+  // chỉnh sửa câu sửa lỗi.
 
   if (
     original.kind !== "language_error" ||
@@ -418,7 +418,7 @@ function revalidateRevision(
     return undefined;
   }
 
-  // Resolve the zero-based occurrence of the original quote.
+  // Xác định lần xuất hiện (chỉ số bắt đầu từ 0) của trích dẫn gốc.
   const sentence = findSentence(
     candidate.item,
     sentences,
@@ -444,8 +444,8 @@ function revalidateRevision(
     return undefined;
   }
 
-  // Narrow a shared revision to this candidate only. Other candidates retain
-  // their own verdicts; a group proposal cannot override a rejection.
+  // Thu hẹp bản sửa dùng chung chỉ cho ứng viên này. Các ứng viên khác giữ nguyên
+  // kết luận riêng; đề xuất của nhóm không thể ghi đè một kết luận từ chối.
   if (typeof revision.quote === "string" && typeof revision.replacement === "string") {
     const span = revision.quote;
     const pos = sentence.text.indexOf(span);
@@ -470,7 +470,7 @@ function revalidateRevision(
     }
   }
 
-  // Expansion must be an exact, unique source span containing the original anchor.
+  // Phần mở rộng phải là một đoạn nguồn duy nhất, khớp chính xác và chứa anchor gốc.
   if (!isRecord(revision)) return undefined;
   if (revision.quote !== undefined) {
     if (typeof revision.quote !== "string" || !revision.quote || revision.quote.length > 600) return undefined;
@@ -515,8 +515,8 @@ function revalidateRevision(
     return undefined;
   }
 
-  // Preserve feedback kind, revision identity and severity.
-  // Any expanded anchor has already passed the source-span checks.
+  // Giữ nguyên loại phản hồi, định danh bản sửa và mức độ nghiêm trọng.
+  // Mọi anchor được mở rộng đều đã vượt qua kiểm tra đoạn nguồn.
 
   const revisionErrorCode = typeof revision.errorCode === "string"
     ? revision.errorCode
@@ -540,7 +540,7 @@ function revalidateRevision(
       : {}),
   };
 
-  // Reuse the existing normalization pipeline.
+  // Tái sử dụng quy trình chuẩn hóa hiện có.
   const normalized = normalizeFeedback(
     rawFeedback,
     text,
@@ -551,7 +551,7 @@ function revalidateRevision(
     return undefined;
   }
 
-  // Reuse the existing strict validator.
+  // Tái sử dụng trình xác thực nghiêm ngặt hiện có.
   const validated = validateNormalizedFeedback(
     normalized.value,
     text,
@@ -572,8 +572,8 @@ function revalidateRevision(
     return undefined;
   }
 
-  // Ensure the correction still points to the exact same
-  // location in the original submission.
+  // Đảm bảo phần sửa vẫn trỏ đến chính xác cùng một
+  // vị trí trong bài nộp gốc.
 
   if (
     revised.anchor.start !== start ||
@@ -587,18 +587,18 @@ function revalidateRevision(
   return {
     ...revised,
 
-    // Preserve identity for finalById in assess.ts.
+    // Giữ nguyên định danh để finalById trong assess.ts sử dụng.
     id: original.id,
     revisionId: original.revisionId,
     status: original.status,
 
-    // Old references may no longer support the revision.
+    // Các tham chiếu cũ có thể không còn hỗ trợ bản sửa.
     references: [],
   };
 }
 
 // ======================================================
-// 5. Read verification response
+// 5. Đọc phản hồi xác minh
 // ======================================================
 
 export function readVerificationResponse(value: unknown) {
@@ -680,7 +680,7 @@ function getReferenceDecisionCodes(
 }
 
 // ======================================================
-// 6. Apply verification response
+// 6. Áp dụng phản hồi xác minh
 // ======================================================
 
 export function applyVerificationResponse(
@@ -951,8 +951,8 @@ export function applyVerificationResponse(
       }
     }
 
-    // A grounded rejection or an explicit failed check must not expose an actionable replacement.
-    // Missing analysis alone is not evidence of a bad correction.
+    // Một kết luận từ chối có căn cứ hoặc kiểm tra thất bại rõ ràng không được đưa ra nội dung thay thế có thể áp dụng.
+    // Chỉ thiếu phân tích không phải là bằng chứng cho thấy phần sửa sai.
     if (item.kind === "language_error" && finalItem && status !== "verified" &&
       (explicitFailure || (verdict === "revised" && evidenceIsGrounded))) {
       status = "unsafe";
@@ -962,12 +962,12 @@ export function applyVerificationResponse(
       incrementReason(rejectedReasonCodeCounts, decisionReasonCode);
     }
 
-    // Reconcile against the accepted correction, never the detector hypothesis.
+    // Đối chiếu với phần sửa đã được chấp nhận, không bao giờ dùng giả thuyết của bộ phát hiện.
     const accepted = finalItem;
     const verifiedReferences = accepted && attachReferences ? candidate.references.filter(reference => {
       if (reference.language && reference.language !== prompt.language) return false;
       if (accepted.kind === "prompt_requirement") return false;
-      // A legacy reference without classification cannot substantiate a changed category.
+      // Tham chiếu cũ không có phân loại không thể chứng minh danh mục đã thay đổi.
       if (item.kind === "language_error" && accepted.kind === "language_error" &&
         item.category !== accepted.category && reference.category !== accepted.category) return false;
       if (reference.category && reference.category !== (accepted.kind === "language_error" ? accepted.category : "style")) return false;
@@ -1122,7 +1122,7 @@ export function buildVerificationInstructions(language: import("./types").Writin
 }
 
 // ======================================================
-// 8. Build verification candidate data
+// 8. Tạo dữ liệu ứng viên xác minh
 // ======================================================
 
 export function verificationCandidateData(
@@ -1156,7 +1156,7 @@ export function verificationCandidateData(
 
           kind: feedback.kind,
 
-          // Preserve the previous sentence field.
+          // Giữ lại trường câu trước đó.
           sentence: sentence?.text ?? "",
 
           originalSentence:

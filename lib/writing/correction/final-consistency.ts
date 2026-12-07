@@ -67,8 +67,8 @@ export function analyzeFinalCorrections(
   };
 }
 
-// Fail closed on conflicting actionable language edits, without choosing a
-// linguistic winner or changing the original document or feedback identity.
+// Từ chối an toàn khi các chỉnh sửa ngôn ngữ có thể áp dụng mâu thuẫn,
+// không chọn kết luận ngôn ngữ nào và không thay đổi tài liệu gốc hay định danh phản hồi.
 export function guardFinalCorrections(text: string, feedback: readonly WritingFeedback[]): WritingFeedback[] {
   return analyzeFinalCorrections(text, feedback).feedback;
 }

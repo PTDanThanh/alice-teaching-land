@@ -16,12 +16,12 @@ export type CandidateResolution =
   | Readonly<{ kind: "accepted"; hypothesisId: string; evidence: DecisionEvidence; revision?: DecisionRevision }>
   | Readonly<{ kind: "no_error"; evidence: DecisionEvidence }>
   | Readonly<{ kind: "suppressed"; reason: "conflict" | "unsafe_scope" | "dependent_corrections" }>
-  // Transitional outcome: preserve the existing verifier DTO without claiming new evidence.
+  // Kết quả chuyển tiếp: giữ DTO của trình xác minh hiện có mà không tuyên bố có bằng chứng mới.
   | Readonly<{ kind: "legacy_outcome"; feedback: LanguageError | null }>
   | Readonly<{ kind: "unverified"; hypothesisId: string; reason: "legacy_unverified" | "provider_unavailable" | "secondary" }>
   | Readonly<{ kind: "unresolved"; reason: "incorrect_correction" | "incomplete_correction" | "insufficient_evidence" }>;
-// Accepted/no-error transitions are intentionally deferred to UWI-04/05,
-// where grounded evidence and the production decision contract are integrated.
+// Các chuyển trạng thái accepted/no-error được chủ ý hoãn đến UWI-04/05,
+// nơi tích hợp bằng chứng có căn cứ và hợp đồng quyết định dùng trong production.
 export type RegistryCandidate = Readonly<{
   id: string;
   sentenceId: string;
@@ -30,7 +30,7 @@ export type RegistryCandidate = Readonly<{
   resolution: CandidateResolution;
 }>;
 
-// Freeze the cloned legacy DTO, including nested anchors and references.
+// Đóng băng DTO cũ đã sao chép, bao gồm cả anchor và tham chiếu lồng nhau.
 function freezeSnapshot<T>(value: T): T {
   if (value !== null && typeof value === "object") {
     for (const child of Object.values(value)) freezeSnapshot(child);
@@ -45,7 +45,7 @@ function exactAnchor(text: string, anchor: WritingTextAnchor): boolean {
     && text.slice(anchor.start, anchor.end) === anchor.quote;
 }
 
-// Identity only: never use the minimal character edit as a display anchor.
+// Chỉ dùng định danh: không bao giờ dùng chỉnh sửa ký tự tối thiểu làm anchor hiển thị.
 export function effectiveEditKey(anchor: WritingTextAnchor, replacement: string): string {
   let prefix = 0;
   while (prefix < anchor.quote.length && prefix < replacement.length && anchor.quote[prefix] === replacement[prefix]) prefix++;
@@ -61,8 +61,8 @@ export function createRegistryCandidate(text: string, id: string, sentenceId: st
   const copies = hypotheses.map(h => {
     if (!h.id || ids.has(h.id) || !exactAnchor(text, h.anchor) || h.replacement === h.anchor.quote
       || h.replacement.length > 600 || !h.explanationVi.trim()) throw new Error("INVALID_HYPOTHESIS");
-    // Same candidate must have an intersecting source span. Overlap alone
-    // is NOT a grouping algorithm; caller supplies explicit membership.
+    // Cùng một ứng viên phải có đoạn nguồn giao nhau. Chỉ giao nhau
+    // KHÔNG phải là thuật toán nhóm; bên gọi phải cung cấp nhóm thành viên rõ ràng.
     if (h.anchor.start >= originalAnchor.end || h.anchor.end <= originalAnchor.start) throw new Error("UNRELATED_HYPOTHESIS");
     ids.add(h.id);
     return Object.freeze({ ...h, anchor: Object.freeze({ ...h.anchor }) });
@@ -80,7 +80,7 @@ export function resolvePendingCandidate(candidate: RegistryCandidate, resolution
   return Object.freeze({ ...candidate, resolution: Object.freeze(snapshot) });
 }
 
-// Request-local ownership boundary. No provider, retrieval, or persistence state.
+// Ranh giới sở hữu cục bộ theo request. Không lưu trạng thái nhà cung cấp, truy xuất hay lưu trữ.
 export class CandidateRegistry {
   private readonly candidates = new Map<string, RegistryCandidate>();
   private readonly hypothesisIds = new Set<string>();
@@ -104,9 +104,9 @@ export class CandidateRegistry {
   }
 }
 
-// Phase 2 compatibility boundary. Style and assignment DTOs remain outside
-// the language candidate registry. The legacy verifier remains authoritative
-// for linguistic decisions until UWI-04/05.
+// Ranh giới tương thích giai đoạn 2. DTO về phong cách và phân công vẫn nằm ngoài
+// sổ đăng ký ứng viên ngôn ngữ. Trình xác minh cũ vẫn có thẩm quyền
+// đối với các quyết định ngôn ngữ cho đến UWI-04/05.
 export function registerLegacyCandidates<T extends { item: { feedback: WritingFeedback; sentenceId: string | null; hypotheses?: readonly CorrectionHypothesis[] } }>(
   text: string,
   sentences: readonly { sentenceId: string; start: number; end: number }[],
@@ -139,7 +139,7 @@ export function commitLegacyOutcomes(registry: CandidateRegistry, feedback: read
   if (byId.size !== feedback.length || feedback.some(f => f.kind === "language_error" && !registry.get(f.id))) {
     throw new Error("INVALID_LEGACY_OUTCOME_IDENTITY");
   }
-  // Validate the complete batch before committing terminal transitions.
+  // Xác thực toàn bộ lô trước khi commit các chuyển trạng thái kết thúc.
   for (const candidate of registry.values()) {
     const f = byId.get(candidate.id);
     if (candidate.resolution.kind !== "pending" || (f && f.kind !== "language_error")) throw new Error("INVALID_LEGACY_OUTCOME");
@@ -150,8 +150,8 @@ export function commitLegacyOutcomes(registry: CandidateRegistry, feedback: read
   }
 }
 
-// Read-only projection in caller-supplied order; omitted language candidates
-// cannot reappear through a stale input DTO.
+// Phép chiếu chỉ đọc theo thứ tự do bên gọi cung cấp; các ứng viên ngôn ngữ bị lược bỏ
+// không thể xuất hiện lại qua DTO đầu vào đã lỗi thời.
 export function readLegacyOutcomes(registry: CandidateRegistry, order: readonly string[], other: readonly WritingFeedback[]): WritingFeedback[] {
   const nonLanguage = new Map(other.filter(f => f.kind !== "language_error").map(f => [f.id, f]));
   return order.flatMap<WritingFeedback>(id => {
@@ -192,9 +192,9 @@ export type ReplacementGroup = Readonly<{
 }>;
 export type CandidateConflict = Readonly<{ leftId: string; rightId: string }>;
 
-// Exact original anchor + sentence is a conservative alternative-location key.
-// Different overlapping anchors are conflicts, not evidence of the same error.
-// Keep overflow in the registry: the projection budget is not a rejection.
+// Anchor gốc + câu chính xác là khóa vị trí thay thế theo hướng thận trọng.
+// Các anchor khác nhau nhưng giao nhau là xung đột, không phải bằng chứng của cùng một lỗi.
+// Giữ các mục vượt giới hạn trong sổ đăng ký: giới hạn phép chiếu không đồng nghĩa với từ chối.
 export function planCompetingReplacements(candidates: readonly RegistryCandidate[]): Readonly<{
   groups: readonly ReplacementGroup[];
   conflicts: readonly CandidateConflict[];
@@ -226,7 +226,7 @@ export function planCompetingReplacements(candidates: readonly RegistryCandidate
   return Object.freeze({ groups: Object.freeze(groups), conflicts: Object.freeze(conflicts) });
 }
 
-// Advisory projection only: legacy candidates and verdict identities remain intact.
+// Chỉ là phép chiếu tham khảo: ứng viên cũ và định danh kết luận vẫn được giữ nguyên.
 export function projectHypothesisContext(registry: CandidateRegistry, maxChars = 4000) {
   const candidates = registry.values();
   const plan = planCompetingReplacements(candidates);

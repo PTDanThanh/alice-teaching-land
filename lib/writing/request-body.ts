@@ -8,7 +8,7 @@ export async function readWritingJson(request: Request, limit = 32 * 1024): Prom
     const payload: unknown = JSON.parse(raw.toString("utf8"));
     if (payload && typeof payload === "object" && !Array.isArray(payload)) return payload as Record<string, unknown>;
   } catch {
-    // Report malformed JSON with the same message as other invalid request bodies.
+    // Báo JSON sai định dạng bằng cùng thông báo như các nội dung request không hợp lệ khác.
   }
   throw new WritingInputError("Dữ liệu gửi lên không hợp lệ.");
 }

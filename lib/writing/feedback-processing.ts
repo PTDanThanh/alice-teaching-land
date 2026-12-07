@@ -178,7 +178,7 @@ export function normalizeFeedback(
       };
     }
 
-    // Preserve exact text for anchors and corrections.
+    // Giữ nguyên văn bản chính xác cho các anchor và phần sửa.
     const normalizedValue =
       ["quote", "replacement", "contextBefore", "contextAfter"].includes(key)
         ? rawValue
@@ -449,7 +449,7 @@ export function validateNormalizedFeedback(
 
 type LanguageError = Extract<WritingFeedback, { kind: "language_error" }>;
 
-// Compare actual edits, not category or the surrounding unchanged context.
+// So sánh các chỉnh sửa thực tế, không so sánh danh mục hay ngữ cảnh xung quanh không đổi.
 function edit(quote: string, replacement: string) {
   let prefix = 0;
   while (prefix < quote.length && prefix < replacement.length && quote[prefix] === replacement[prefix]) prefix++;
@@ -462,8 +462,8 @@ function edit(quote: string, replacement: string) {
 function narrow(item: LanguageError, sentence?: WritingSentence): LanguageError {
   const { anchor } = item;
   let replacement = item.replacement;
-  // A missing terminal period in a full-sentence grammar/spelling correction
-  // is treated as incidental only when another edit is present.
+  // Thiếu dấu chấm cuối câu trong một phần sửa ngữ pháp/chính tả cho cả câu
+  // chỉ được xem là không đáng kể khi có một chỉnh sửa khác.
   if (anchor && replacement && sentence && anchor.start === sentence.start && anchor.end === sentence.end &&
       (item.category === "grammar" || item.category === "spelling") &&
       anchor.quote.endsWith(".") && !/[.!?…]$/u.test(replacement) &&
@@ -472,8 +472,8 @@ function narrow(item: LanguageError, sentence?: WritingSentence): LanguageError 
     item = { ...item, replacement };
   }
   if (!anchor || replacement === undefined || !/[.!?]$/u.test(anchor.quote)) return item;
-  // Strip only identical context at whitespace boundaries. Preserve whole words,
-  // punctuation, and the exact effect of the proposed replacement.
+  // Chỉ loại bỏ ngữ cảnh giống hệt tại ranh giới khoảng trắng. Giữ nguyên từ đầy đủ,
+  // dấu câu và tác động chính xác của phần thay thế được đề xuất.
   let start = 0;
   let end = anchor.quote.length;
   let replacementEnd = replacement.length;
@@ -495,7 +495,7 @@ function narrow(item: LanguageError, sentence?: WritingSentence): LanguageError 
   return { ...item, anchor: { start: anchor.start + start, end: anchor.start + end, quote }, replacement: corrected };
 }
 
-// The first validated finding is a transitional projection, not a linguistic winner.
+// Phát hiện hợp lệ đầu tiên là một phép chiếu chuyển tiếp, không phải kết luận ngôn ngữ.
 function hypothesis(item: LanguageError): CorrectionHypothesis {
   return { id: `${item.id}:detection`, origin: "detection", anchor: item.anchor!,
     replacement: item.replacement!, category: item.category, errorCode: item.errorCode,
@@ -528,7 +528,7 @@ export function consolidateFeedback(items: ValidatedFeedback[], sentences: Writi
     if (alternatives.length < 4) {
       result[index] = { ...previous, hypotheses: [...alternatives, h] };
     } else if (!alternatives.some(other => other.category === h.category && other.errorCode === h.errorCode)) {
-      // Prefer classification diversity over repeated explanations, preserving the legacy representative.
+      // Ưu tiên sự đa dạng về phân loại thay vì lặp lại giải thích, đồng thời giữ lại đại diện cũ.
       const redundant = alternatives.map((other, i) => i > 0 && alternatives.slice(0, i).some(first => first.category === other.category && first.errorCode === other.errorCode) ? i : -1).reduce((last, i) => Math.max(last, i), -1);
       if (redundant > 0) result[index] = { ...previous, hypotheses: alternatives.map((other, i) => i === redundant ? h : other) };
     }

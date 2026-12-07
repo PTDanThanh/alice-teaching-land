@@ -163,7 +163,7 @@ export type WritingKnowledgeContext = {
 };
 
 // ======================================================
-// 2. Retrieval configuration
+// 2. Cấu hình truy xuất
 // ======================================================
 
 const MAX_REFERENCES = 5;
@@ -230,8 +230,8 @@ export function compactWritingRule(rule: WritingRuleReference): CompactWritingRu
   return { entryId, version, language, level, category, errorCode, title, ruleVi, examples };
 }
 
-// Bound caller waiting time even if connection establishment or a driver ignores maxTimeMS.
-// The underlying operation is not assumed cancelled; no further work is started after deadline.
+// Giới hạn thời gian chờ của bên gọi ngay cả khi việc thiết lập kết nối hoặc driver bỏ qua maxTimeMS.
+// Không giả định thao tác bên dưới đã bị hủy; không bắt đầu thêm công việc sau thời hạn.
 async function beforeWritingDeadline<T>(state: WritingRetrievalBudgetState, run: () => Promise<T>): Promise<T> {
   const remaining = state.deadlineAt - Date.now();
   if (remaining <= 0) { state.exhaustionReason = "TOTAL_RETRIEVAL_DEADLINE"; throw new Error("TOTAL_RETRIEVAL_DEADLINE"); }
@@ -274,7 +274,7 @@ async function collection() {
 }
 
 // ======================================================
-// 5. Embedding configuration
+// 5. Cấu hình embedding
 // ======================================================
 
 function embeddingConfig() {
@@ -326,7 +326,7 @@ function vectorMinScore(): number {
 }
 
 // ======================================================
-// 6. Embedding generation and validation
+// 6. Tạo và xác thực embedding
 // ======================================================
 
 async function embed(
@@ -364,7 +364,7 @@ async function embed(
 }
 
 // ======================================================
-// 7. Convert database rule to admin view
+// 7. Chuyển quy tắc trong cơ sở dữ liệu sang dạng hiển thị cho quản trị viên
 // ======================================================
 
 function toView(
@@ -457,7 +457,7 @@ export async function listWritingRules(
 }
 
 // ======================================================
-// 9. Approve or update Writing Rule
+// 9. Phê duyệt hoặc cập nhật quy tắc viết
 // ======================================================
 
 export async function approveWritingRule(
@@ -513,7 +513,7 @@ export async function approveWritingRule(
     ],
   };
 
-  // Preserve additional examples from the existing rule.
+  // Giữ lại các ví dụ bổ sung từ quy tắc hiện có.
   if (
     previous &&
     previous.data.examples.length > 1
@@ -578,8 +578,8 @@ export async function approveWritingRule(
     embeddingStatus: "pending",
   };
 
-  // Generate embedding immediately unless deferred
-  // to the background worker.
+  // Tạo embedding ngay, trừ khi được hoãn
+  // để worker nền xử lý.
 
   if (!deferEmbedding) {
     const config = embeddingConfig();
@@ -619,9 +619,9 @@ export async function approveWritingRule(
     } else {
       const { _id, ...fields } = entry;
 
-      // Preserve the existing deferred embedding behavior.
-      // Stale embeddings are excluded during retrieval
-      // by embeddingStatus and version checks.
+      // Giữ nguyên hành vi hoãn tạo embedding hiện tại.
+      // Các embedding lỗi thời bị loại trừ khi truy xuất
+      // thông qua embeddingStatus và kiểm tra phiên bản.
 
       const updated = await entries.updateOne(
         {
@@ -684,7 +684,7 @@ async function searchMetadata(
           },
         },
 
-        // Prioritize rules matching the learner's CEFR.
+        // Ưu tiên các quy tắc phù hợp với trình độ CEFR của người học.
         {
           $addFields: {
             levelPriority: {
@@ -767,8 +767,8 @@ async function searchVector(
 
   const entries = await collection();
 
-  // Context-enriched embedding query.
-  // Include the original sentence and proposed correction.
+  // Truy vấn embedding được bổ sung ngữ cảnh.
+  // Bao gồm câu gốc và phần sửa được đề xuất.
 
   const query = [
     issue.language,
@@ -819,7 +819,7 @@ async function searchVector(
           },
         },
 
-        // Exclude outdated or unapproved rules.
+        // Loại bỏ các quy tắc lỗi thời hoặc chưa được phê duyệt.
         {
           $match: {
             ...filter,
@@ -896,7 +896,7 @@ async function searchVector(
 }
 
 // ======================================================
-// 12. Merge and deduplicate references
+// 12. Hợp nhất và loại bỏ tham chiếu trùng lặp
 // ======================================================
 
 function mergeReferences(
@@ -916,8 +916,8 @@ function mergeReferences(
     );
 
     if (existing) {
-      // Prefer the newer version when a rule was updated
-      // between the two retrieval operations.
+      // Ưu tiên phiên bản mới hơn nếu quy tắc được cập nhật
+      // giữa hai lần truy xuất.
 
       if (
         reference.version > existing.version
@@ -930,8 +930,8 @@ function mergeReferences(
         return;
       }
 
-      // For the same version, preserve exact metadata
-      // provenance instead of overwriting it with vector.
+      // Với cùng một phiên bản, giữ nguyên nguồn gốc metadata
+      // thay vì ghi đè bằng dữ liệu vector.
 
       if (
         reference.version === existing.version &&
@@ -957,20 +957,20 @@ function mergeReferences(
     );
   }
 
-  // Give priority to the first three exact matches.
+  // Ưu tiên ba kết quả khớp chính xác đầu tiên.
 
   for (const reference of metadata.slice(0, 3)) {
     addReference(reference);
   }
 
-  // Reserve remaining capacity for semantic matches.
+  // Dành phần dung lượng còn lại cho các kết quả khớp ngữ nghĩa.
 
   for (const reference of vectorResults) {
     addReference(reference);
   }
 
-  // Fill unused capacity with additional exact matches.
-  // Also reconcile duplicate entries and versions.
+  // Dùng phần dung lượng còn trống cho các kết quả khớp chính xác bổ sung.
+  // Đồng thời đối chiếu các mục trùng lặp và phiên bản.
 
   for (const reference of metadata) {
     addReference(reference);
@@ -2415,16 +2415,16 @@ export async function retrieveWritingReferences(
   issue: WritingRuleIssue,
 ): Promise<WritingRuleReference[]> {
   const startedAt = Date.now();
-  // Normalize taxonomy code before metadata retrieval.
-  // An invalid code does not prevent vector retrieval.
+  // Chuẩn hóa mã taxonomy trước khi truy xuất metadata.
+  // Mã không hợp lệ không ngăn việc truy xuất vector.
 
   const errorCode = normalizeErrorCode(
     issue.category,
     issue.errorCode,
   );
 
-  // Execute retrieval branches independently.
-  // Failure in one branch does not cancel the other.
+  // Thực thi độc lập các nhánh truy xuất.
+  // Lỗi ở một nhánh không làm hủy nhánh còn lại.
 
   const [metadataResult, vectorResult] =
     await Promise.allSettled([
@@ -2453,8 +2453,8 @@ export async function retrieveWritingReferences(
     vectorResults,
   );
 
-  // Development-only retrieval observability.
-  // Do not log student text, quotes or explanations.
+  // Theo dõi khả năng quan sát truy xuất chỉ dành cho môi trường phát triển.
+  // Không ghi log văn bản, trích dẫn hoặc phần giải thích của học viên.
 
   if (process.env.NODE_ENV === "development") {
     console.info("[Writing RAG] Summary", {
@@ -2483,15 +2483,15 @@ export async function retrieveWritingReferences(
     });
   }
 
-  // If one branch failed but the other returned references,
-  // preserve the successful retrieval result.
+  // Nếu một nhánh thất bại nhưng nhánh kia trả về tham chiếu,
+  // hãy giữ lại kết quả truy xuất thành công.
 
   if (references.length > 0) {
     return references;
   }
 
-  // Distinguish retrieval failure from a successful search
-  // that found no relevant knowledge.
+  // Phân biệt lỗi truy xuất với một lần tìm kiếm thành công
+  // nhưng không tìm thấy kiến thức liên quan.
 
   if (vectorResult.status === "rejected") {
     throw vectorResult.reason;
@@ -2501,8 +2501,8 @@ export async function retrieveWritingReferences(
     throw metadataResult.reason;
   }
 
-  // No relevant knowledge was found.
-  // Detection and verification must continue independently.
+  // Không tìm thấy kiến thức liên quan.
+  // Việc phát hiện và xác minh phải tiếp tục độc lập.
 
   return [];
 }

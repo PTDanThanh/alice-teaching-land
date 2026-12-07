@@ -228,7 +228,7 @@ export function createAIProvider(
       });
 
       // -------------------------------------------------------
-      // HTTP ERROR HANDLING
+      // XỬ LÝ LỖI HTTP
       // -------------------------------------------------------
 
       if (!res.ok) {
@@ -250,7 +250,7 @@ export function createAIProvider(
       }
 
       // -------------------------------------------------------
-      // JSON RESPONSE
+      // PHẢN HỒI JSON
       // -------------------------------------------------------
 
       try {
@@ -784,7 +784,7 @@ export function createAIProvider(
             break;
           }
 
-          // Exponential Backoff.
+          // Chờ lùi theo cấp số nhân.
           const delay =
 
             e.retryAfterMs ??

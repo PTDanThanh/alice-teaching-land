@@ -228,7 +228,7 @@ function LegacyVocabularyPanel({
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   // =============================================================
-  // PRONUNCIATION STATE
+  // TRẠNG THÁI PHÁT ÂM
   // =============================================================
 
   const [isPronouncing, setIsPronouncing] =

@@ -256,3 +256,34 @@ test("UWI05 native projection omits unresolved and no-error candidates", () => {
   const f = {id:"c1",revisionId:"r1",kind:"language_error" as const,status:"open" as const,severity:"minor" as const,category:a.category,anchor,replacement:a.replacement,explanationVi:a.explanationVi};
   assert.deepEqual(projectUnifiedFeedback(r,[f]),[]);
 });
+
+import { createKnowledgeContext } from "../lib/writing/pipeline/knowledge-context";
+const knowledgeRef = {entryId:"rule1",version:1,language:"en" as const,category:"grammar",errorCode:"GRAM_VERB_FORM"};
+const knowledgeFeedback = {id:"c1",revisionId:"r1",kind:"language_error" as const,status:"open" as const,severity:"minor" as const,category:"grammar" as const,errorCode:"GRAM_VERB_FORM",anchor,replacement:"eating",explanationVi:"Verb complement",verificationStatus:"verified" as const,references:[{entryId:"rule1",version:1}]};
+test("UWI06 reuses only candidate-owned relevant references for identical verified correction",()=>{
+  const k = createKnowledgeContext([{feedbackId:"c1",references:[knowledgeRef,knowledgeRef]}]);
+  assert.deepEqual(k.reconcile(knowledgeFeedback,knowledgeFeedback,"en"),knowledgeFeedback.references);
+  assert.deepEqual(k.reconcile({...knowledgeFeedback,id:"c2"},{...knowledgeFeedback,id:"c2"},"en"),[]);
+  assert.deepEqual(k.reconcile(knowledgeFeedback,knowledgeFeedback,"fr"),[]);
+});
+test("UWI06 revised correction or explanation cannot inherit legacy relevance",()=>{
+  const k = createKnowledgeContext([{feedbackId:"c1",references:[knowledgeRef]}]);
+  assert.deepEqual(k.reconcile({...knowledgeFeedback,replacement:"eaten"},knowledgeFeedback,"en"),[]);
+  assert.deepEqual(k.reconcile({...knowledgeFeedback,explanationVi:"Other context"},knowledgeFeedback,"en"),[]);
+  assert.deepEqual(k.reconcile({...knowledgeFeedback,verificationStatus:"unverified"},knowledgeFeedback,"en"),[]);
+});
+test("UWI06 newer shared version invalidates old candidate citation without granting ownership",()=>{
+  const k = createKnowledgeContext([{feedbackId:"c1",references:[knowledgeRef]}],[{...knowledgeRef,version:2}]);
+  assert.deepEqual(k.reconcile(knowledgeFeedback,knowledgeFeedback,"en"),[]);
+});
+
+import { alternateRetrievalHypotheses, createHypothesisRetrievalBudget } from "../lib/writing/pipeline/knowledge-context";
+test("UWI06 phase 2 retrieves distinct alternate classifications only", () => {
+  const primary = { ...a, category: "spelling" as const, errorCode: "SPELL_TYPO" };
+  const alternate = { ...b, category: "grammar" as const, errorCode: "GRAM_VERB_FORM" };
+  assert.deepEqual(alternateRetrievalHypotheses([primary, alternate, {...alternate,id:"duplicate"}], primary), [alternate]);
+});
+test("UWI06 phase 2 shares a hard extra lookup budget", () => {
+  const budget = createHypothesisRetrievalBudget(99);
+  assert.deepEqual(Array.from({length:6},()=>budget.reserve()),[true,true,true,true,false,false]);
+});

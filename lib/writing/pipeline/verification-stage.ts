@@ -68,7 +68,7 @@ export async function runVerificationStage(
   );
   const sentenceRanges = context.sentences.map(({ sentenceId, start, end }) => ({ sentenceId, start, end }));
   const focusRanges = context.chunks.map(({ chunkId, sentenceId, start, end }) => ({ chunkId, sentenceId, start, end }));
-  // Only elide shared rules when the dictionary preserves every supplied field.
+  // Chỉ lược bỏ các quy tắc dùng chung khi từ điển giữ lại mọi trường được cung cấp.
   const sharedReferenceIds: string[] = [];
   const remainingKnowledgeRules = knowledgeRules.filter(rule => {
     const match = Object.entries(dictionaryBuild.dictionary).find(([, entry]) =>
@@ -232,7 +232,7 @@ export async function runVerificationStage(
     context.sentences,
     context.promptWithCriteria,
   );
-  // Shadow integration: never change legacy feedback or commit decisions here.
+  // Tích hợp chạy ngầm: không bao giờ thay đổi phản hồi cũ hoặc quyết định commit tại đây.
   if (registry && process.env.NODE_ENV === "development") {
     const decisions = projectLegacyDecisions(verification.value.verifications, result.feedback, registry, context.originalText, context.sentences);
     const counts: Record<string, number> = {};

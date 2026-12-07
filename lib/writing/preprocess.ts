@@ -49,8 +49,8 @@ export function buildWritingChunks(sentences: WritingSentence[], language: Writi
       });
     };
     if (words.length <= 25) { emit(0, sentence.text.length); continue; }
-    // Prefer punctuation boundaries near the target size; otherwise use word boundaries.
-    // These are focus hints, not claims about syntactic clause boundaries.
+    // Ưu tiên ranh giới dấu câu gần kích thước mục tiêu; nếu không có thì dùng ranh giới từ.
+    // Đây là gợi ý tập trung, không phải khẳng định về ranh giới mệnh đề cú pháp.
     let first = 0, start = 0;
     while (words.length - first > 25) {
       const target = Math.min(first + 25, words.length - 1);

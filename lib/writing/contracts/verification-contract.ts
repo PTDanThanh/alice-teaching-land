@@ -106,7 +106,7 @@ export function parseVerificationRecordV2(
   return undefined;
 }
 
-// UWI-04: shadow contract only. Parsing is structural, not linguistic proof.
+// UWI-04: chỉ là hợp đồng chạy ngầm. Việc phân tích có tính cấu trúc, không phải bằng chứng ngôn ngữ.
 export type DecisionEvidence = Readonly<{ start: number; end: number; quote: string; reasonVi: string }>;
 export type DecisionRevision = Readonly<{
   anchor: Readonly<WritingTextAnchor>; replacement: string;
@@ -119,7 +119,7 @@ export type UnifiedDecision = DecisionIdentity & (
   | Readonly<{ kind: "no_error"; evidence: DecisionEvidence }>
   | Readonly<{ kind: "unresolved"; reason: "incorrect_correction" | "incomplete_correction" | "insufficient_evidence" | "classification_uncertain" | "dependent_corrections" }>
 );
-// Gateway failures are not model decisions.
+// Lỗi gateway không phải là quyết định của mô hình.
 export type UnifiedDecisionOutcome =
   | Readonly<{ kind: "decision"; decision: UnifiedDecision }>
   | Readonly<{ kind: "provider_unavailable" }>;
@@ -172,7 +172,7 @@ export function parseUnifiedDecision(value: unknown): UnifiedDecision | undefine
   return undefined;
 }
 
-// UWI-04 phase 2: exact UTF-16 source grounding, not semantic proof.
+// Giai đoạn 2 của UWI-04: xác thực chính xác nguồn UTF-16, không phải bằng chứng ngữ nghĩa.
 import type { CandidateRegistry } from "../pipeline/candidate-registry";
 export type DecisionSentence = Readonly<{ sentenceId: string; start: number; end: number }>;
 export function groundUnifiedDecision(value: unknown, registry: CandidateRegistry, text: string, sentences: readonly DecisionSentence[]): UnifiedDecision | undefined {
@@ -194,7 +194,7 @@ export function groundUnifiedDecision(value: unknown, registry: CandidateRegistr
   return decision;
 }
 
-// UWI-04 phase 3: duplicate decisions are ambiguous, never first-wins.
+// Giai đoạn 3 của UWI-04: các quyết định trùng lặp là không rõ ràng, không bao giờ ưu tiên quyết định đầu tiên.
 export function readUnifiedDecisionBatch(values: unknown, registry: CandidateRegistry, text: string, sentences: readonly DecisionSentence[]): UnifiedDecision[] {
   if (!Array.isArray(values)) return [];
   const counts = new Map<string, number>();
@@ -205,8 +205,8 @@ export function readUnifiedDecisionBatch(values: unknown, registry: CandidateReg
   });
 }
 
-// Legacy rejection is ambiguous: never translate it into no_error. Only
-// previously verified outputs may be projected as accept/revise in shadow mode.
+// Kết luận từ chối cũ không rõ ràng: không bao giờ chuyển nó thành no_error. Chỉ
+// chỉ các đầu ra đã xác minh trước đó mới có thể được chiếu thành accept/revise ở chế độ chạy ngầm.
 import type { WritingFeedback } from "../types";
 export function projectLegacyDecisions(records: readonly unknown[], feedback: readonly WritingFeedback[], registry: CandidateRegistry, text: string, sentences: readonly DecisionSentence[]): UnifiedDecision[] {
   const output: unknown[] = [];
