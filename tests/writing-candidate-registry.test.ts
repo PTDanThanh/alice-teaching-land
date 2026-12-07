@@ -287,3 +287,24 @@ test("UWI06 phase 2 shares a hard extra lookup budget", () => {
   const budget = createHypothesisRetrievalBudget(99);
   assert.deepEqual(Array.from({length:6},()=>budget.reserve()),[true,true,true,true,false,false]);
 });
+
+import { sameKnowledgeCorrection } from "../lib/writing/pipeline/knowledge-context";
+test("UWI06 native citation requires candidate ownership and contextual relevance claim",()=>{
+  const k = createKnowledgeContext([{feedbackId:"c1",references:[knowledgeRef]}]);
+  const raw = {candidateId:"c1",kind:"revise",knowledgeReferences:[{...knowledgeRef,reasonVi:"The governing verb requires this complement."},{entryId:"invented",version:1,reasonVi:"A fabricated reference claim."}]};
+  assert.deepEqual(k.nativeReferences(knowledgeFeedback,"en",[raw]),knowledgeFeedback.references);
+  assert.deepEqual(k.nativeReferences(knowledgeFeedback,"fr",[raw]),[]);
+  assert.deepEqual(k.nativeReferences(knowledgeFeedback,"en",[raw,raw]),[]);
+  assert.deepEqual(k.nativeReferences({...knowledgeFeedback,errorCode:"GRAM_TENSE"},"en",[raw]),[]);
+});
+test("UWI06 native references cannot survive a newer observed version or unverified outcome",()=>{
+  const k = createKnowledgeContext([{feedbackId:"c1",references:[knowledgeRef]}],[{...knowledgeRef,version:2}]);
+  const raw = [{candidateId:"c1",kind:"accept",knowledgeReferences:[{...knowledgeRef,reasonVi:"The governing verb requires this complement."}]}];
+  assert.deepEqual(k.nativeReferences(knowledgeFeedback,"en",raw),[]);
+  assert.deepEqual(createKnowledgeContext([{feedbackId:"c1",references:[knowledgeRef]}]).nativeReferences({...knowledgeFeedback,verificationStatus:"unverified"},"en",raw),[]);
+});
+test("UWI06 final correction identity includes explanation and exact anchor",()=>{
+  assert.equal(sameKnowledgeCorrection(knowledgeFeedback,knowledgeFeedback),true);
+  assert.equal(sameKnowledgeCorrection({...knowledgeFeedback,explanationVi:"Changed"},knowledgeFeedback),false);
+  assert.equal(sameKnowledgeCorrection({...knowledgeFeedback,replacement:"eaten"},knowledgeFeedback),false);
+});

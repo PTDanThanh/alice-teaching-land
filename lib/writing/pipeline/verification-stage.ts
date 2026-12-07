@@ -68,7 +68,7 @@ export async function runVerificationStage(
   );
   const sentenceRanges = context.sentences.map(({ sentenceId, start, end }) => ({ sentenceId, start, end }));
   const focusRanges = context.chunks.map(({ chunkId, sentenceId, start, end }) => ({ chunkId, sentenceId, start, end }));
-  // Chỉ lược bỏ các quy tắc dùng chung khi từ điển giữ lại mọi trường được cung cấp.
+  // Only elide shared rules when the dictionary preserves every supplied field.
   const sharedReferenceIds: string[] = [];
   const remainingKnowledgeRules = knowledgeRules.filter(rule => {
     const match = Object.entries(dictionaryBuild.dictionary).find(([, entry]) =>
@@ -197,7 +197,7 @@ export async function runVerificationStage(
     + (recoveryEnabled
       ? " Independently inspect every clause of the original document, including when candidates is empty. Return additionalFeedback as an array of missing language_error objects with kind, sentenceId, quote (exact original substring), occurrence (zero-based within sentence), category, errorCode, severity, replacement, explanationVi. Use focusRanges as coverage hints, not evidence of errors. Inspect coordinated verbs, complements and parallel structures independently using the entire document for tense and meaning. For an incomplete existing correction, use its independent revised verdict; additionalFeedback is only for distinct non-overlapping source edits. Never repeat rejected candidates or treat assignment tense requirements as grammar errors. For mutually dependent missing edits, assign the same optional recoveryGroupId (1-32 ASCII letters, digits, underscores or hyphens) to every member; include all members or omit the group. Each member must have its own exact anchor and explanation. Do not group independent errors. A missing companion to an existing correction must be a distinct edit, not a rewrite of the existing anchor. Return at most 20 additional items. Keep verifications unchanged."
       : "")
-    + (native ? " Also return unifiedDecisions, one per unifiedCandidates entry. Use candidateId and sentenceId. kind accept requires hypothesisId and evidence; revise also requires revision {anchor:{start,end,quote},replacement,category,errorCode,explanationVi}; no_error requires evidence only; unresolved requires reason incorrect_correction, incomplete_correction, insufficient_evidence, classification_uncertain or dependent_corrections. Evidence is {start,end,quote,reasonVi}, exact UTF-16 source offsets covering the candidate and selected edit, reasonVi at least 12 characters. Accept only a complete grammatical correction preserving meaning. Do not accept partial dependent edits; use unresolved dependent_corrections if not independently safe. Legacy verifications remain required for style feedback." : ""),
+    + (native ? " Also return unifiedDecisions, one per unifiedCandidates entry. Use candidateId and sentenceId. kind accept requires hypothesisId and evidence; revise also requires revision {anchor:{start,end,quote},replacement,category,errorCode,explanationVi}; no_error requires evidence only; unresolved requires reason incorrect_correction, incomplete_correction, insufficient_evidence, classification_uncertain or dependent_corrections. Evidence is {start,end,quote,reasonVi}, exact UTF-16 source offsets covering the candidate and selected edit, reasonVi at least 12 characters. Accept only a complete grammatical correction preserving meaning. Do not accept partial dependent edits; use unresolved dependent_corrections if not independently safe. For accept or revise, optionally return knowledgeReferences: [{entryId,version,reasonVi}] (maximum five), using only candidate-owned references supplied in candidates. reasonVi must explain why the rule applies to the final correction and its governing context, not merely the erroneous token. The final explanationVi must be consistent with that rule. Return an empty array when no rule applies; never invent a reference or require knowledge to accept a correct edit. Legacy verifications remain required for style feedback." : ""),
     actualProviderData,
     (value: unknown) => ({
       verifications: readVerificationResponse(value),
@@ -232,7 +232,7 @@ export async function runVerificationStage(
     context.sentences,
     context.promptWithCriteria,
   );
-  // Tích hợp chạy ngầm: không bao giờ thay đổi phản hồi cũ hoặc quyết định commit tại đây.
+  // Shadow integration: never change legacy feedback or commit decisions here.
   if (registry && process.env.NODE_ENV === "development") {
     const decisions = projectLegacyDecisions(verification.value.verifications, result.feedback, registry, context.originalText, context.sentences);
     const counts: Record<string, number> = {};
