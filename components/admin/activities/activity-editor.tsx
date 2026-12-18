@@ -12,9 +12,9 @@ import Highlight from "@tiptap/extension-highlight";
 import { TableKit } from "@tiptap/extension-table";
 import { Bold, Italic, Underline, Strikethrough, Heading1, Heading2, Heading3, AlignLeft, AlignCenter, AlignRight, List, ListOrdered, Link2, ImagePlus, Table2, Quote, Code, Undo2, Redo2, CodeXml, Eraser, Minus } from "lucide-react";
 
-type Props = { value: string; onChange: (html: string) => void };
+type Props = { value: string; onChange: (html: string) => void; ariaLabel?: string; readOnly?: boolean };
 
-export default function ActivityEditor({ value, onChange }: Props) {
+export default function ActivityEditor({ value, onChange, ariaLabel, readOnly = false }: Props) {
   const [htmlMode, setHtmlMode] = useState(false);
   const [source, setSource] = useState(value);
   const [, redraw] = useState(0);
@@ -36,12 +36,17 @@ export default function ActivityEditor({ value, onChange }: Props) {
       attributes: {
         className: "",
         class: "min-h-[350px] p-4 text-sm leading-7 outline-none [&_h1]:text-3xl [&_h2]:text-2xl [&_h3]:text-xl [&_h1]:font-bold [&_h2]:font-bold [&_h3]:font-bold [&_ul]:list-disc [&_ol]:list-decimal [&_ul]:pl-6 [&_ol]:pl-6 [&_blockquote]:border-l-4 [&_blockquote]:pl-4 [&_blockquote]:italic [&_table]:w-full [&_table]:border-collapse [&_td]:border [&_td]:p-2 [&_th]:border [&_th]:p-2 [&_pre]:rounded-lg [&_pre]:bg-slate-900 [&_pre]:p-3 [&_pre]:text-white",
+        ...(ariaLabel ? { "aria-label": ariaLabel } : {}),
       },
     },
     onUpdate: ({ editor: instance }) => onChange(instance.getHTML()),
     onSelectionUpdate: () => redraw((v) => v + 1),
     onTransaction: () => redraw((v) => v + 1),
   });
+
+  useEffect(() => {
+    editor?.setEditable(!readOnly);
+  }, [editor, readOnly]);
 
   // Khi chọn một bài khác trong modal, cập nhật nội dung editor mà không tạo vòng lặp.
   useEffect(() => {
@@ -97,23 +102,23 @@ export default function ActivityEditor({ value, onChange }: Props) {
 
   return <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
     <div className="flex flex-wrap items-center gap-1.5 border-b border-slate-200 bg-slate-50 p-2">
-      <select aria-label="Phông chữ" disabled={htmlMode} className="rounded-lg border border-slate-200 bg-white p-1.5 text-xs" onChange={(e) => editor.chain().focus().setFontFamily(e.target.value).run()} defaultValue="Arial">
+      <select aria-label="Phông chữ" disabled={htmlMode || readOnly} className="rounded-lg border border-slate-200 bg-white p-1.5 text-xs" onChange={(e) => editor.chain().focus().setFontFamily(e.target.value).run()} defaultValue="Arial">
         <option value="Arial">Arial</option><option value="Inter">Inter</option><option value="Georgia">Georgia</option><option value="monospace">Monospace</option>
       </select>
-      <label className="flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs">Màu chữ <input type="color" aria-label="Màu chữ" disabled={htmlMode} onChange={(e) => editor.chain().focus().setColor(e.target.value).run()} /></label>
-      <label className="flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs">Tô nền <input type="color" aria-label="Màu nền" disabled={htmlMode} defaultValue="#ffff00" onChange={(e) => editor.chain().focus().toggleHighlight({ color: e.target.value }).run()} /></label>
-      {tools.map(({ title, icon: Icon, action, active }) => <button key={title} type="button" title={title} aria-label={title} disabled={htmlMode} onClick={action} className={buttonClass(active)}><Icon className="h-4 w-4" /></button>)}
-      <button type="button" disabled={htmlMode} onClick={insertLink} className={buttonClass(editor.isActive("link"))} title="Chèn liên kết"><Link2 className="h-4 w-4" /></button>
-      <button type="button" disabled={htmlMode} onClick={insertImage} className={buttonClass()} title="Chèn ảnh"><ImagePlus className="h-4 w-4" /></button>
+      <label className="flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs">Màu chữ <input type="color" aria-label="Màu chữ" disabled={htmlMode || readOnly} onChange={(e) => editor.chain().focus().setColor(e.target.value).run()} /></label>
+      <label className="flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs">Tô nền <input type="color" aria-label="Màu nền" disabled={htmlMode || readOnly} defaultValue="#ffff00" onChange={(e) => editor.chain().focus().toggleHighlight({ color: e.target.value }).run()} /></label>
+      {tools.map(({ title, icon: Icon, action, active }) => <button key={title} type="button" title={title} aria-label={title} disabled={htmlMode || readOnly} onClick={action} className={buttonClass(active)}><Icon className="h-4 w-4" /></button>)}
+      <button type="button" disabled={htmlMode || readOnly} onClick={insertLink} className={buttonClass(editor.isActive("link"))} title="Chèn liên kết"><Link2 className="h-4 w-4" /></button>
+      <button type="button" disabled={htmlMode || readOnly} onClick={insertImage} className={buttonClass()} title="Chèn ảnh"><ImagePlus className="h-4 w-4" /></button>
       {editor.isActive("table") && !htmlMode && <div className="flex flex-wrap gap-1 border-l pl-2">
-        <button type="button" className={buttonClass()} onClick={() => editor.chain().focus().addRowAfter().run()}>+ Hàng</button>
-        <button type="button" className={buttonClass()} onClick={() => editor.chain().focus().addColumnAfter().run()}>+ Cột</button>
-        <button type="button" className={buttonClass()} onClick={() => editor.chain().focus().deleteRow().run()}>Xóa hàng</button>
-        <button type="button" className={buttonClass()} onClick={() => editor.chain().focus().deleteColumn().run()}>Xóa cột</button>
-        <button type="button" className={buttonClass()} onClick={() => editor.chain().focus().deleteTable().run()}>Xóa bảng</button>
+        <button type="button" disabled={readOnly} className={buttonClass()} onClick={() => editor.chain().focus().addRowAfter().run()}>+ Hàng</button>
+        <button type="button" disabled={readOnly} className={buttonClass()} onClick={() => editor.chain().focus().addColumnAfter().run()}>+ Cột</button>
+        <button type="button" disabled={readOnly} className={buttonClass()} onClick={() => editor.chain().focus().deleteRow().run()}>Xóa hàng</button>
+        <button type="button" disabled={readOnly} className={buttonClass()} onClick={() => editor.chain().focus().deleteColumn().run()}>Xóa cột</button>
+        <button type="button" disabled={readOnly} className={buttonClass()} onClick={() => editor.chain().focus().deleteTable().run()}>Xóa bảng</button>
       </div>}
-      <button type="button" onClick={toggleSource} className="ml-auto inline-flex items-center gap-1 rounded-lg bg-slate-800 px-3 py-1.5 text-xs font-semibold text-white"><CodeXml className="h-4 w-4" />{htmlMode ? "Soạn thảo" : "HTML"}</button>
+      <button type="button" disabled={readOnly} onClick={toggleSource} className="ml-auto inline-flex items-center gap-1 rounded-lg bg-slate-800 px-3 py-1.5 text-xs font-semibold text-white"><CodeXml className="h-4 w-4" />{htmlMode ? "Soạn thảo" : "HTML"}</button>
     </div>
-    {htmlMode ? <textarea aria-label="Mã HTML bài viết" value={source} onChange={(e) => { setSource(e.target.value); onChange(e.target.value); }} className="min-h-[350px] w-full resize-y bg-slate-900 p-4 font-mono text-sm text-emerald-300 outline-none" /> : <EditorContent editor={editor} />}
+    {htmlMode ? <textarea aria-label="Mã HTML bài viết" readOnly={readOnly} value={source} onChange={(e) => { setSource(e.target.value); onChange(e.target.value); }} className="min-h-[350px] w-full resize-y bg-slate-900 p-4 font-mono text-sm text-emerald-300 outline-none" /> : <EditorContent editor={editor} />}
   </div>;
 }

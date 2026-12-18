@@ -1,9 +1,11 @@
 import {
     BookOpenText,
     FileText,
+    Headphones,
     LayoutDashboard,
     PanelsTopLeft,
     User,
+    LibraryBig,
     type LucideIcon,
 } from "lucide-react";
 
@@ -27,6 +29,18 @@ export const adminNavigation: DashboardNavigationItem[] = [
         label: "Người truy cập",
         icon: User,
         href: "/admin/users",
+    },
+    {
+        key: "skills",
+        label: "Quản lý kỹ năng",
+        icon: Headphones,
+        href: "/admin/skills",
+    },
+    {
+        key: "training",
+        label: "Nguồn tri thức",
+        icon: LibraryBig,
+        href: "/admin/knowledge",
     },
 
     {
@@ -57,6 +71,7 @@ export const adminNavigation: DashboardNavigationItem[] = [
             },
         ],
     },
+
     // {
     //     key: "materials",
     //     label: "Tài liệu",
