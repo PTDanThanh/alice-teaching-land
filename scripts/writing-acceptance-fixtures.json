@@ -1,0 +1,358 @@
+[
+  {
+    "id": "PA-EN-A1-ERR",
+    "language": "en",
+    "level": "A1",
+    "text": "My brother have a red bicycle.",
+    "expected": [
+      "My brother has a red bicycle."
+    ],
+    "clean": false,
+    "group": "HOLDOUT",
+    "category": "grammar"
+  },
+  {
+    "id": "PA-EN-A1-CLEAN",
+    "language": "en",
+    "level": "A1",
+    "text": "My brother has a red bicycle.",
+    "expected": [
+      "My brother has a red bicycle."
+    ],
+    "clean": true,
+    "group": "HOLDOUT",
+    "category": "clean"
+  },
+  {
+    "id": "PA-EN-A2-ERR",
+    "language": "en",
+    "level": "A2",
+    "text": "We visited the libary on Saturday.",
+    "expected": [
+      "We visited the library on Saturday."
+    ],
+    "clean": false,
+    "group": "HOLDOUT",
+    "category": "spelling"
+  },
+  {
+    "id": "PA-EN-A2-CLEAN",
+    "language": "en",
+    "level": "A2",
+    "text": "We visited the library on Saturday.",
+    "expected": [
+      "We visited the library on Saturday."
+    ],
+    "clean": true,
+    "group": "HOLDOUT",
+    "category": "clean"
+  },
+  {
+    "id": "PA-EN-B1-ERR",
+    "language": "en",
+    "level": "B1",
+    "text": "She suggested to take the earlier train.",
+    "expected": [
+      "She suggested taking the earlier train."
+    ],
+    "clean": false,
+    "group": "HOLDOUT",
+    "category": "grammar"
+  },
+  {
+    "id": "PA-EN-B1-CLEAN",
+    "language": "en",
+    "level": "B1",
+    "text": "She suggested taking the earlier train.",
+    "expected": [
+      "She suggested taking the earlier train."
+    ],
+    "clean": true,
+    "group": "HOLDOUT",
+    "category": "clean"
+  },
+  {
+    "id": "PA-EN-B2-ERR",
+    "language": "en",
+    "level": "B2",
+    "text": "The new policy had an affect on local shops.",
+    "expected": [
+      "The new policy had an effect on local shops."
+    ],
+    "clean": false,
+    "group": "HOLDOUT",
+    "category": "vocabulary"
+  },
+  {
+    "id": "PA-EN-B2-CLEAN",
+    "language": "en",
+    "level": "B2",
+    "text": "The new policy had an effect on local shops.",
+    "expected": [
+      "The new policy had an effect on local shops."
+    ],
+    "clean": true,
+    "group": "HOLDOUT",
+    "category": "clean"
+  },
+  {
+    "id": "PA-EN-C1-ERR",
+    "language": "en",
+    "level": "C1",
+    "text": "Not only the report identifies the problem, but it also proposes a solution.",
+    "expected": [
+      "Not only does the report identify the problem, but it also proposes a solution."
+    ],
+    "clean": false,
+    "group": "HOLDOUT",
+    "category": "sentence_structure"
+  },
+  {
+    "id": "PA-EN-C1-CLEAN",
+    "language": "en",
+    "level": "C1",
+    "text": "Not only does the report identify the problem, but it also proposes a solution.",
+    "expected": [
+      "Not only does the report identify the problem, but it also proposes a solution."
+    ],
+    "clean": true,
+    "group": "HOLDOUT",
+    "category": "clean"
+  },
+  {
+    "id": "PA-EN-C2-ERR",
+    "language": "en",
+    "level": "C2",
+    "text": "Had the committee been informed earlier, it would have took a different approach.",
+    "expected": [
+      "Had the committee been informed earlier, it would have taken a different approach."
+    ],
+    "clean": false,
+    "group": "HOLDOUT",
+    "category": "grammar"
+  },
+  {
+    "id": "PA-EN-C2-CLEAN",
+    "language": "en",
+    "level": "C2",
+    "text": "Had the committee been informed earlier, it would have taken a different approach.",
+    "expected": [
+      "Had the committee been informed earlier, it would have taken a different approach."
+    ],
+    "clean": true,
+    "group": "HOLDOUT",
+    "category": "clean"
+  },
+  {
+    "id": "PA-FR-A1-ERR",
+    "language": "fr",
+    "level": "A1",
+    "text": "Mon frère habite avec deux chien.",
+    "expected": [
+      "Mon frère habite avec deux chiens."
+    ],
+    "clean": false,
+    "group": "HOLDOUT",
+    "category": "grammar"
+  },
+  {
+    "id": "PA-FR-A1-CLEAN",
+    "language": "fr",
+    "level": "A1",
+    "text": "Mon frère habite avec deux chiens.",
+    "expected": [
+      "Mon frère habite avec deux chiens."
+    ],
+    "clean": true,
+    "group": "HOLDOUT",
+    "category": "clean"
+  },
+  {
+    "id": "PA-FR-A2-ERR",
+    "language": "fr",
+    "level": "A2",
+    "text": "Nous avons visité un musé dimanche.",
+    "expected": [
+      "Nous avons visité un musée dimanche."
+    ],
+    "clean": false,
+    "group": "HOLDOUT",
+    "category": "spelling"
+  },
+  {
+    "id": "PA-FR-A2-CLEAN",
+    "language": "fr",
+    "level": "A2",
+    "text": "Nous avons visité un musée dimanche.",
+    "expected": [
+      "Nous avons visité un musée dimanche."
+    ],
+    "clean": true,
+    "group": "HOLDOUT",
+    "category": "clean"
+  },
+  {
+    "id": "PA-FR-B1-ERR",
+    "language": "fr",
+    "level": "B1",
+    "text": "Elle a réussi à termine son projet.",
+    "expected": [
+      "Elle a réussi à terminer son projet."
+    ],
+    "clean": false,
+    "group": "HOLDOUT",
+    "category": "grammar"
+  },
+  {
+    "id": "PA-FR-B1-CLEAN",
+    "language": "fr",
+    "level": "B1",
+    "text": "Elle a réussi à terminer son projet.",
+    "expected": [
+      "Elle a réussi à terminer son projet."
+    ],
+    "clean": true,
+    "group": "HOLDOUT",
+    "category": "clean"
+  },
+  {
+    "id": "PA-FR-B2-ERR",
+    "language": "fr",
+    "level": "B2",
+    "text": "Les décisions que nous avons pris étaient difficiles.",
+    "expected": [
+      "Les décisions que nous avons prises étaient difficiles."
+    ],
+    "clean": false,
+    "group": "HOLDOUT",
+    "category": "grammar"
+  },
+  {
+    "id": "PA-FR-B2-CLEAN",
+    "language": "fr",
+    "level": "B2",
+    "text": "Les décisions que nous avons prises étaient difficiles.",
+    "expected": [
+      "Les décisions que nous avons prises étaient difficiles."
+    ],
+    "clean": true,
+    "group": "HOLDOUT",
+    "category": "clean"
+  },
+  {
+    "id": "PA-FR-C1-ERR",
+    "language": "fr",
+    "level": "C1",
+    "text": "Quoiqu’il est compétent, il refuse cette responsabilité.",
+    "expected": [
+      "Quoiqu’il soit compétent, il refuse cette responsabilité."
+    ],
+    "clean": false,
+    "group": "HOLDOUT",
+    "category": "grammar"
+  },
+  {
+    "id": "PA-FR-C1-CLEAN",
+    "language": "fr",
+    "level": "C1",
+    "text": "Quoiqu’il soit compétent, il refuse cette responsabilité.",
+    "expected": [
+      "Quoiqu’il soit compétent, il refuse cette responsabilité."
+    ],
+    "clean": true,
+    "group": "HOLDOUT",
+    "category": "clean"
+  },
+  {
+    "id": "PA-FR-C2-ERR",
+    "language": "fr",
+    "level": "C2",
+    "text": "Si les données avaient été disponibles, nous aurions pu en tirés des conclusions plus solides.",
+    "expected": [
+      "Si les données avaient été disponibles, nous aurions pu en tirer des conclusions plus solides."
+    ],
+    "clean": false,
+    "group": "HOLDOUT",
+    "category": "grammar"
+  },
+  {
+    "id": "PA-FR-C2-CLEAN",
+    "language": "fr",
+    "level": "C2",
+    "text": "Si les données avaient été disponibles, nous aurions pu en tirer des conclusions plus solides.",
+    "expected": [
+      "Si les données avaient été disponibles, nous aurions pu en tirer des conclusions plus solides."
+    ],
+    "clean": true,
+    "group": "HOLDOUT",
+    "category": "clean"
+  },
+  {
+    "id": "PA-EN-MIXED",
+    "language": "en",
+    "level": "A2",
+    "text": "Yesterday we buyed three apple. The shop was closd.",
+    "expected": [
+      "Yesterday we bought three apples. The shop was closed."
+    ],
+    "clean": false,
+    "group": "HOLDOUT",
+    "category": "mixed"
+  },
+  {
+    "id": "PA-FR-MIXED",
+    "language": "fr",
+    "level": "A2",
+    "text": "Les voisins parle souvent. Nous avons trois chat. Elle doit finis son travail.",
+    "expected": [
+      "Les voisins parlent souvent. Nous avons trois chats. Elle doit finir son travail."
+    ],
+    "clean": false,
+    "group": "HOLDOUT",
+    "category": "mixed"
+  },
+  {
+    "id": "PA-EN-TASK",
+    "language": "en",
+    "level": "A2",
+    "text": "My garden is small.",
+    "expected": [
+      "My garden is small."
+    ],
+    "clean": true,
+    "group": "HOLDOUT",
+    "category": "task",
+    "instructions": "Describe your job.",
+    "criteria": [
+      {
+        "id": "job",
+        "description": "Describe your job."
+      }
+    ],
+    "expectedTaskIds": [
+      "job"
+    ]
+  },
+  {
+    "id": "PA-FR-TASK",
+    "language": "fr",
+    "level": "A2",
+    "text": "Mon jardin est petit.",
+    "expected": [
+      "Mon jardin est petit."
+    ],
+    "clean": true,
+    "group": "HOLDOUT",
+    "category": "task",
+    "instructions": "Décrivez votre métier.",
+    "criteria": [
+      {
+        "id": "job",
+        "description": "Décrivez votre métier."
+      }
+    ],
+    "expectedTaskIds": [
+      "job"
+    ]
+  }
+]

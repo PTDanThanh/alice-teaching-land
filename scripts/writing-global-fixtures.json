@@ -1,0 +1,1771 @@
+[
+  {
+    "id": "EN-A1-01",
+    "language": "en",
+    "level": "A1",
+    "text": "I has a book.",
+    "expected": [
+      "I have a book."
+    ],
+    "clean": false
+  },
+  {
+    "id": "EN-A1-02",
+    "language": "en",
+    "level": "A1",
+    "text": "She go to school.",
+    "expected": [
+      "She goes to school."
+    ],
+    "clean": false
+  },
+  {
+    "id": "EN-A1-03",
+    "language": "en",
+    "level": "A1",
+    "text": "He is a studnet.",
+    "expected": [
+      "He is a student."
+    ],
+    "clean": false
+  },
+  {
+    "id": "EN-A1-04",
+    "language": "en",
+    "level": "A1",
+    "text": "I am agree with you.",
+    "expected": [
+      "I agree with you."
+    ],
+    "clean": false
+  },
+  {
+    "id": "EN-A1-05",
+    "language": "en",
+    "level": "A1",
+    "text": "They is happy.",
+    "expected": [
+      "They are happy."
+    ],
+    "clean": false
+  },
+  {
+    "id": "EN-A1-06",
+    "language": "en",
+    "level": "A1",
+    "text": "I have two cat.",
+    "expected": [
+      "I have two cats."
+    ],
+    "clean": false
+  },
+  {
+    "id": "EN-A1-07",
+    "language": "en",
+    "level": "A1",
+    "text": "My name are Anna.",
+    "expected": [
+      "My name is Anna."
+    ],
+    "clean": false
+  },
+  {
+    "id": "EN-A1-08",
+    "language": "en",
+    "level": "A1",
+    "text": "She can sings.",
+    "expected": [
+      "She can sing."
+    ],
+    "clean": false
+  },
+  {
+    "id": "EN-A1-09",
+    "language": "en",
+    "level": "A1",
+    "text": "I like apples.",
+    "expected": [
+      "I like apples."
+    ],
+    "clean": true
+  },
+  {
+    "id": "EN-A1-10",
+    "language": "en",
+    "level": "A1",
+    "text": "She enjoys swimming and dancing.",
+    "expected": [
+      "She enjoys swimming and dancing."
+    ],
+    "clean": true
+  },
+  {
+    "id": "EN-A2-01",
+    "language": "en",
+    "level": "A2",
+    "text": "Yesterday, she forgetted her homewrok.",
+    "expected": [
+      "Yesterday, she forgot her homework."
+    ],
+    "clean": false
+  },
+  {
+    "id": "EN-A2-02",
+    "language": "en",
+    "level": "A2",
+    "text": "I didn't went home.",
+    "expected": [
+      "I didn't go home."
+    ],
+    "clean": false
+  },
+  {
+    "id": "EN-A2-03",
+    "language": "en",
+    "level": "A2",
+    "text": "He wants playing football.",
+    "expected": [
+      "He wants to play football."
+    ],
+    "clean": false
+  },
+  {
+    "id": "EN-A2-04",
+    "language": "en",
+    "level": "A2",
+    "text": "She is interested in learn French.",
+    "expected": [
+      "She is interested in learning French."
+    ],
+    "clean": false
+  },
+  {
+    "id": "EN-A2-05",
+    "language": "en",
+    "level": "A2",
+    "text": "We arrived to the station.",
+    "expected": [
+      "We arrived at the station."
+    ],
+    "clean": false
+  },
+  {
+    "id": "EN-A2-06",
+    "language": "en",
+    "level": "A2",
+    "text": "There are much people here.",
+    "expected": [
+      "There are many people here."
+    ],
+    "clean": false
+  },
+  {
+    "id": "EN-A2-07",
+    "language": "en",
+    "level": "A2",
+    "text": "I go to school. My sister go to work.",
+    "expected": [
+      "I go to school. My sister goes to work."
+    ],
+    "clean": false
+  },
+  {
+    "id": "EN-A2-08",
+    "language": "en",
+    "level": "A2",
+    "text": "He bought a new bycicle.",
+    "expected": [
+      "He bought a new bicycle."
+    ],
+    "clean": false
+  },
+  {
+    "id": "EN-A2-09",
+    "language": "en",
+    "level": "A2",
+    "text": "I have eaten breakfast.",
+    "expected": [
+      "I have eaten breakfast."
+    ],
+    "clean": true
+  },
+  {
+    "id": "EN-A2-10",
+    "language": "en",
+    "level": "A2",
+    "text": "We went home because it was raining.",
+    "expected": [
+      "We went home because it was raining."
+    ],
+    "clean": true
+  },
+  {
+    "id": "EN-B1-01",
+    "language": "en",
+    "level": "B1",
+    "text": "She don't like coffee.",
+    "expected": [
+      "She doesn't like coffee."
+    ],
+    "clean": false
+  },
+  {
+    "id": "EN-B1-02",
+    "language": "en",
+    "level": "B1",
+    "text": "He wants playing football and watching movies.",
+    "expected": [
+      "He wants to play football and watch movies.",
+      "He wants to play football and to watch movies."
+    ],
+    "clean": false
+  },
+  {
+    "id": "EN-B1-03",
+    "language": "en",
+    "level": "B1",
+    "text": "She decided studying harder and improving her writing.",
+    "expected": [
+      "She decided to study harder and improve her writing.",
+      "She decided to study harder and to improve her writing."
+    ],
+    "clean": false
+  },
+  {
+    "id": "EN-B1-04",
+    "language": "en",
+    "level": "B1",
+    "text": "I look forward to meet you.",
+    "expected": [
+      "I look forward to meeting you."
+    ],
+    "clean": false
+  },
+  {
+    "id": "EN-B1-05",
+    "language": "en",
+    "level": "B1",
+    "text": "If I will see him, I will call you.",
+    "expected": [
+      "If I see him, I will call you."
+    ],
+    "clean": false
+  },
+  {
+    "id": "EN-B1-06",
+    "language": "en",
+    "level": "B1",
+    "text": "She gave me an advice.",
+    "expected": [
+      "She gave me advice.",
+      "She gave me some advice.",
+      "She gave me a piece of advice."
+    ],
+    "clean": false
+  },
+  {
+    "id": "EN-B1-07",
+    "language": "en",
+    "level": "B1",
+    "text": "The train had already leave when we arrived.",
+    "expected": [
+      "The train had already left when we arrived."
+    ],
+    "clean": false
+  },
+  {
+    "id": "EN-B1-08",
+    "language": "en",
+    "level": "B1",
+    "text": "He explained me the problem.",
+    "expected": [
+      "He explained the problem to me."
+    ],
+    "clean": false
+  },
+  {
+    "id": "EN-B1-09",
+    "language": "en",
+    "level": "B1",
+    "text": "I wish I had more time.",
+    "expected": [
+      "I wish I had more time."
+    ],
+    "clean": true
+  },
+  {
+    "id": "EN-B1-10",
+    "language": "en",
+    "level": "B1",
+    "text": "She has lived here since 2020.",
+    "expected": [
+      "She has lived here since 2020."
+    ],
+    "clean": true
+  },
+  {
+    "id": "EN-B2-01",
+    "language": "en",
+    "level": "B2",
+    "text": "I am very interesting in learning French.",
+    "expected": [
+      "I am very interested in learning French."
+    ],
+    "clean": false
+  },
+  {
+    "id": "EN-B2-02",
+    "language": "en",
+    "level": "B2",
+    "text": "The report was writen yesterday.",
+    "expected": [
+      "The report was written yesterday."
+    ],
+    "clean": false
+  },
+  {
+    "id": "EN-B2-03",
+    "language": "en",
+    "level": "B2",
+    "text": "The information is not accuratte.",
+    "expected": [
+      "The information is not accurate."
+    ],
+    "clean": false
+  },
+  {
+    "id": "EN-B2-04",
+    "language": "en",
+    "level": "B2",
+    "text": "She suggested to take a break.",
+    "expected": [
+      "She suggested taking a break.",
+      "She suggested that we take a break."
+    ],
+    "clean": false
+  },
+  {
+    "id": "EN-B2-05",
+    "language": "en",
+    "level": "B2",
+    "text": "The information were inaccurate.",
+    "expected": [
+      "The information was inaccurate."
+    ],
+    "clean": false
+  },
+  {
+    "id": "EN-B2-06",
+    "language": "en",
+    "level": "B2",
+    "text": "He is responsible of managing the team.",
+    "expected": [
+      "He is responsible for managing the team."
+    ],
+    "clean": false
+  },
+  {
+    "id": "EN-B2-07",
+    "language": "en",
+    "level": "B2",
+    "text": "Although it was raining, but we continued.",
+    "expected": [
+      "Although it was raining, we continued.",
+      "It was raining, but we continued."
+    ],
+    "clean": false
+  },
+  {
+    "id": "EN-B2-08",
+    "language": "en",
+    "level": "B2",
+    "text": "The company made a significant improvment.",
+    "expected": [
+      "The company made a significant improvement."
+    ],
+    "clean": false
+  },
+  {
+    "id": "EN-B2-09",
+    "language": "en",
+    "level": "B2",
+    "text": "Had I known, I would have stayed.",
+    "expected": [
+      "Had I known, I would have stayed."
+    ],
+    "clean": true
+  },
+  {
+    "id": "EN-B2-10",
+    "language": "en",
+    "level": "B2",
+    "text": "The results are consistent with our expectations.",
+    "expected": [
+      "The results are consistent with our expectations."
+    ],
+    "clean": true
+  },
+  {
+    "id": "EN-C1-01",
+    "language": "en",
+    "level": "C1",
+    "text": "The evidence suggest that the policy is ineffective.",
+    "expected": [
+      "The evidence suggests that the policy is ineffective."
+    ],
+    "clean": false
+  },
+  {
+    "id": "EN-C1-02",
+    "language": "en",
+    "level": "C1",
+    "text": "Not only he missed the deadline, but he also lost the file.",
+    "expected": [
+      "Not only did he miss the deadline, but he also lost the file."
+    ],
+    "clean": false
+  },
+  {
+    "id": "EN-C1-03",
+    "language": "en",
+    "level": "C1",
+    "text": "The findings are independant of the sample size.",
+    "expected": [
+      "The findings are independent of the sample size."
+    ],
+    "clean": false
+  },
+  {
+    "id": "EN-C1-04",
+    "language": "en",
+    "level": "C1",
+    "text": "The proposal is unlikely to be approve.",
+    "expected": [
+      "The proposal is unlikely to be approved."
+    ],
+    "clean": false
+  },
+  {
+    "id": "EN-C1-05",
+    "language": "en",
+    "level": "C1",
+    "text": "We need to distinguish between cause and affect.",
+    "expected": [
+      "We need to distinguish between cause and effect."
+    ],
+    "clean": false
+  },
+  {
+    "id": "EN-C1-06",
+    "language": "en",
+    "level": "C1",
+    "text": "The study provides insight into how the system operate.",
+    "expected": [
+      "The study provides insight into how the system operates."
+    ],
+    "clean": false
+  },
+  {
+    "id": "EN-C1-07",
+    "language": "en",
+    "level": "C1",
+    "text": "She insisted on the report being submit promptly.",
+    "expected": [
+      "She insisted on the report being submitted promptly."
+    ],
+    "clean": false
+  },
+  {
+    "id": "EN-C1-08",
+    "language": "en",
+    "level": "C1",
+    "text": "The measures aim at reduce inequality.",
+    "expected": [
+      "The measures aim at reducing inequality.",
+      "The measures aim to reduce inequality."
+    ],
+    "clean": false
+  },
+  {
+    "id": "EN-C1-09",
+    "language": "en",
+    "level": "C1",
+    "text": "The evidence does not establish causation.",
+    "expected": [
+      "The evidence does not establish causation."
+    ],
+    "clean": true
+  },
+  {
+    "id": "EN-C1-10",
+    "language": "en",
+    "level": "C1",
+    "text": "Were the assumptions valid, the conclusion would follow.",
+    "expected": [
+      "Were the assumptions valid, the conclusion would follow."
+    ],
+    "clean": true
+  },
+  {
+    "id": "EN-C2-01",
+    "language": "en",
+    "level": "C2",
+    "text": "The extent to which these factors interact remain unclear.",
+    "expected": [
+      "The extent to which these factors interact remains unclear."
+    ],
+    "clean": false
+  },
+  {
+    "id": "EN-C2-02",
+    "language": "en",
+    "level": "C2",
+    "text": "Rarely have such claims been substanciated.",
+    "expected": [
+      "Rarely have such claims been substantiated."
+    ],
+    "clean": false
+  },
+  {
+    "id": "EN-C2-03",
+    "language": "en",
+    "level": "C2",
+    "text": "The hypothesis rests on a premise that has not been empirically verify.",
+    "expected": [
+      "The hypothesis rests on a premise that has not been empirically verified."
+    ],
+    "clean": false
+  },
+  {
+    "id": "EN-C2-04",
+    "language": "en",
+    "level": "C2",
+    "text": "The distinction is crucial to our understandding of the phenomenon.",
+    "expected": [
+      "The distinction is crucial to our understanding of the phenomenon."
+    ],
+    "clean": false
+  },
+  {
+    "id": "EN-C2-05",
+    "language": "en",
+    "level": "C2",
+    "text": "The findings lend credance to the alternative explanation.",
+    "expected": [
+      "The findings lend credence to the alternative explanation."
+    ],
+    "clean": false
+  },
+  {
+    "id": "EN-C2-06",
+    "language": "en",
+    "level": "C2",
+    "text": "What matters is whether the intervention have lasting effects.",
+    "expected": [
+      "What matters is whether the intervention has lasting effects."
+    ],
+    "clean": false
+  },
+  {
+    "id": "EN-C2-07",
+    "language": "en",
+    "level": "C2",
+    "text": "The argument hinges on an assumption which validity is disputed.",
+    "expected": [
+      "The argument hinges on an assumption whose validity is disputed."
+    ],
+    "clean": false
+  },
+  {
+    "id": "EN-C2-08",
+    "language": "en",
+    "level": "C2",
+    "text": "The authors refrain from draw definitive conclusions.",
+    "expected": [
+      "The authors refrain from drawing definitive conclusions."
+    ],
+    "clean": false
+  },
+  {
+    "id": "EN-C2-09",
+    "language": "en",
+    "level": "C2",
+    "text": "The committee remain divided over the proposal.",
+    "expected": [
+      "The committee remain divided over the proposal."
+    ],
+    "clean": true
+  },
+  {
+    "id": "EN-C2-10",
+    "language": "en",
+    "level": "C2",
+    "text": "The absence of evidence is not evidence of absence.",
+    "expected": [
+      "The absence of evidence is not evidence of absence."
+    ],
+    "clean": true
+  },
+  {
+    "id": "FR-A1-01",
+    "language": "fr",
+    "level": "A1",
+    "text": "Les enfants joue dans le jardin.",
+    "expected": [
+      "Les enfants jouent dans le jardin."
+    ],
+    "clean": false
+  },
+  {
+    "id": "FR-A1-02",
+    "language": "fr",
+    "level": "A1",
+    "text": "Je suis un étudaint.",
+    "expected": [
+      "Je suis un étudiant."
+    ],
+    "clean": false
+  },
+  {
+    "id": "FR-A1-03",
+    "language": "fr",
+    "level": "A1",
+    "text": "Elle est content.",
+    "expected": [
+      "Elle est contente."
+    ],
+    "clean": false
+  },
+  {
+    "id": "FR-A1-04",
+    "language": "fr",
+    "level": "A1",
+    "text": "Nous parle français.",
+    "expected": [
+      "Nous parlons français."
+    ],
+    "clean": false
+  },
+  {
+    "id": "FR-A1-05",
+    "language": "fr",
+    "level": "A1",
+    "text": "Il a deux chien.",
+    "expected": [
+      "Il a deux chiens."
+    ],
+    "clean": false
+  },
+  {
+    "id": "FR-A1-06",
+    "language": "fr",
+    "level": "A1",
+    "text": "Tu est ici.",
+    "expected": [
+      "Tu es ici."
+    ],
+    "clean": false
+  },
+  {
+    "id": "FR-A1-07",
+    "language": "fr",
+    "level": "A1",
+    "text": "J'aime le musiqe.",
+    "expected": [
+      "J'aime la musique."
+    ],
+    "clean": false
+  },
+  {
+    "id": "FR-A1-08",
+    "language": "fr",
+    "level": "A1",
+    "text": "Vous avez un pomme.",
+    "expected": [
+      "Vous avez une pomme."
+    ],
+    "clean": false
+  },
+  {
+    "id": "FR-A1-09",
+    "language": "fr",
+    "level": "A1",
+    "text": "Je suis à Paris.",
+    "expected": [
+      "Je suis à Paris."
+    ],
+    "clean": true
+  },
+  {
+    "id": "FR-A1-10",
+    "language": "fr",
+    "level": "A1",
+    "text": "Elle aime lire et écouter de la musique.",
+    "expected": [
+      "Elle aime lire et écouter de la musique."
+    ],
+    "clean": true
+  },
+  {
+    "id": "FR-A2-01",
+    "language": "fr",
+    "level": "A2",
+    "text": "Elle veut mange une pomme et boire du lait.",
+    "expected": [
+      "Elle veut manger une pomme et boire du lait."
+    ],
+    "clean": false
+  },
+  {
+    "id": "FR-A2-02",
+    "language": "fr",
+    "level": "A2",
+    "text": "Hier, nous avons visiter le musée.",
+    "expected": [
+      "Hier, nous avons visité le musée."
+    ],
+    "clean": false
+  },
+  {
+    "id": "FR-A2-03",
+    "language": "fr",
+    "level": "A2",
+    "text": "Je vais au école.",
+    "expected": [
+      "Je vais à l'école."
+    ],
+    "clean": false
+  },
+  {
+    "id": "FR-A2-04",
+    "language": "fr",
+    "level": "A2",
+    "text": "Elle ne veux pas partir.",
+    "expected": [
+      "Elle ne veut pas partir."
+    ],
+    "clean": false
+  },
+  {
+    "id": "FR-A2-05",
+    "language": "fr",
+    "level": "A2",
+    "text": "Je parle français. Il parle français et elle parlent anglais.",
+    "expected": [
+      "Je parle français. Il parle français et elle parle anglais."
+    ],
+    "clean": false
+  },
+  {
+    "id": "FR-A2-06",
+    "language": "fr",
+    "level": "A2",
+    "text": "Il fait beau aujourdhui.",
+    "expected": [
+      "Il fait beau aujourd'hui."
+    ],
+    "clean": false
+  },
+  {
+    "id": "FR-A2-07",
+    "language": "fr",
+    "level": "A2",
+    "text": "Nous sommes arrivé hier.",
+    "expected": [
+      "Nous sommes arrivés hier.",
+      "Nous sommes arrivées hier."
+    ],
+    "clean": false
+  },
+  {
+    "id": "FR-A2-08",
+    "language": "fr",
+    "level": "A2",
+    "text": "Cette robe est très joli.",
+    "expected": [
+      "Cette robe est très jolie."
+    ],
+    "clean": false
+  },
+  {
+    "id": "FR-A2-09",
+    "language": "fr",
+    "level": "A2",
+    "text": "Je voudrais un café.",
+    "expected": [
+      "Je voudrais un café."
+    ],
+    "clean": true
+  },
+  {
+    "id": "FR-A2-10",
+    "language": "fr",
+    "level": "A2",
+    "text": "Ils sont partis à huit heures.",
+    "expected": [
+      "Ils sont partis à huit heures."
+    ],
+    "clean": true
+  },
+  {
+    "id": "FR-B1-01",
+    "language": "fr",
+    "level": "B1",
+    "text": "Les lettres que j'ai écrit sont longues.",
+    "expected": [
+      "Les lettres que j'ai écrites sont longues."
+    ],
+    "clean": false
+  },
+  {
+    "id": "FR-B1-02",
+    "language": "fr",
+    "level": "B1",
+    "text": "Il faut que tu viens demain.",
+    "expected": [
+      "Il faut que tu viennes demain."
+    ],
+    "clean": false
+  },
+  {
+    "id": "FR-B1-03",
+    "language": "fr",
+    "level": "B1",
+    "text": "Elle a oublié de fermé la porte.",
+    "expected": [
+      "Elle a oublié de fermer la porte."
+    ],
+    "clean": false
+  },
+  {
+    "id": "FR-B1-04",
+    "language": "fr",
+    "level": "B1",
+    "text": "Je me suis trompé de addresse.",
+    "expected": [
+      "Je me suis trompé d'adresse."
+    ],
+    "clean": false
+  },
+  {
+    "id": "FR-B1-05",
+    "language": "fr",
+    "level": "B1",
+    "text": "Si j'aurais le temps, je viendrais.",
+    "expected": [
+      "Si j'avais le temps, je viendrais."
+    ],
+    "clean": false
+  },
+  {
+    "id": "FR-B1-06",
+    "language": "fr",
+    "level": "B1",
+    "text": "Il s'intéresse de la musique.",
+    "expected": [
+      "Il s'intéresse à la musique."
+    ],
+    "clean": false
+  },
+  {
+    "id": "FR-B1-07",
+    "language": "fr",
+    "level": "B1",
+    "text": "Nous avons beaucoup des amis.",
+    "expected": [
+      "Nous avons beaucoup d'amis."
+    ],
+    "clean": false
+  },
+  {
+    "id": "FR-B1-08",
+    "language": "fr",
+    "level": "B1",
+    "text": "Cette solution est plus meilleur.",
+    "expected": [
+      "Cette solution est meilleure."
+    ],
+    "clean": false
+  },
+  {
+    "id": "FR-B1-09",
+    "language": "fr",
+    "level": "B1",
+    "text": "Je ne pense pas qu'il soit prêt.",
+    "expected": [
+      "Je ne pense pas qu'il soit prêt."
+    ],
+    "clean": true
+  },
+  {
+    "id": "FR-B1-10",
+    "language": "fr",
+    "level": "B1",
+    "text": "Elle a décidé de rester chez elle.",
+    "expected": [
+      "Elle a décidé de rester chez elle."
+    ],
+    "clean": true
+  },
+  {
+    "id": "FR-B2-01",
+    "language": "fr",
+    "level": "B2",
+    "text": "Les décisions que nous avons pris sont importantes.",
+    "expected": [
+      "Les décisions que nous avons prises sont importantes."
+    ],
+    "clean": false
+  },
+  {
+    "id": "FR-B2-02",
+    "language": "fr",
+    "level": "B2",
+    "text": "Bien qu'il est fatigué, il continue.",
+    "expected": [
+      "Bien qu'il soit fatigué, il continue."
+    ],
+    "clean": false
+  },
+  {
+    "id": "FR-B2-03",
+    "language": "fr",
+    "level": "B2",
+    "text": "Le projet a été approuvé par le comitté.",
+    "expected": [
+      "Le projet a été approuvé par le comité."
+    ],
+    "clean": false
+  },
+  {
+    "id": "FR-B2-04",
+    "language": "fr",
+    "level": "B2",
+    "text": "C'est un sujet dont je m'intéresse.",
+    "expected": [
+      "C'est un sujet auquel je m'intéresse."
+    ],
+    "clean": false
+  },
+  {
+    "id": "FR-B2-05",
+    "language": "fr",
+    "level": "B2",
+    "text": "Les données sont insuffisant.",
+    "expected": [
+      "Les données sont insuffisantes."
+    ],
+    "clean": false
+  },
+  {
+    "id": "FR-B2-06",
+    "language": "fr",
+    "level": "B2",
+    "text": "Il a réussi bien qu'il avait peu de temps.",
+    "expected": [
+      "Il a réussi bien qu'il ait eu peu de temps."
+    ],
+    "clean": false
+  },
+  {
+    "id": "FR-B2-07",
+    "language": "fr",
+    "level": "B2",
+    "text": "Elle leur a expliquée la situation.",
+    "expected": [
+      "Elle leur a expliqué la situation."
+    ],
+    "clean": false
+  },
+  {
+    "id": "FR-B2-08",
+    "language": "fr",
+    "level": "B2",
+    "text": "Nous devons tenir compte de ces contraintres.",
+    "expected": [
+      "Nous devons tenir compte de ces contraintes."
+    ],
+    "clean": false
+  },
+  {
+    "id": "FR-B2-09",
+    "language": "fr",
+    "level": "B2",
+    "text": "Il est possible que nous ayons tort.",
+    "expected": [
+      "Il est possible que nous ayons tort."
+    ],
+    "clean": true
+  },
+  {
+    "id": "FR-B2-10",
+    "language": "fr",
+    "level": "B2",
+    "text": "Les résultats ne permettent pas de conclure.",
+    "expected": [
+      "Les résultats ne permettent pas de conclure."
+    ],
+    "clean": true
+  },
+  {
+    "id": "FR-C1-01",
+    "language": "fr",
+    "level": "C1",
+    "text": "Il faut que chacun prend ses responsabilités.",
+    "expected": [
+      "Il faut que chacun prenne ses responsabilités."
+    ],
+    "clean": false
+  },
+  {
+    "id": "FR-C1-02",
+    "language": "fr",
+    "level": "C1",
+    "text": "Les mesures auxquelles il fait référence sont contesté.",
+    "expected": [
+      "Les mesures auxquelles il fait référence sont contestées."
+    ],
+    "clean": false
+  },
+  {
+    "id": "FR-C1-03",
+    "language": "fr",
+    "level": "C1",
+    "text": "Cette hypothèse mérite d'être approfondit.",
+    "expected": [
+      "Cette hypothèse mérite d'être approfondie."
+    ],
+    "clean": false
+  },
+  {
+    "id": "FR-C1-04",
+    "language": "fr",
+    "level": "C1",
+    "text": "L'étude met en évidance plusieurs facteurs.",
+    "expected": [
+      "L'étude met en évidence plusieurs facteurs."
+    ],
+    "clean": false
+  },
+  {
+    "id": "FR-C1-05",
+    "language": "fr",
+    "level": "C1",
+    "text": "Quoi qu'il arrive, nous maintiendrons notre engagément.",
+    "expected": [
+      "Quoi qu'il arrive, nous maintiendrons notre engagement."
+    ],
+    "clean": false
+  },
+  {
+    "id": "FR-C1-06",
+    "language": "fr",
+    "level": "C1",
+    "text": "Il convient de remédier sur ce problème.",
+    "expected": [
+      "Il convient de remédier à ce problème."
+    ],
+    "clean": false
+  },
+  {
+    "id": "FR-C1-07",
+    "language": "fr",
+    "level": "C1",
+    "text": "Les chercheurs se sont rendus compte de leur erreur.",
+    "expected": [
+      "Les chercheurs se sont rendu compte de leur erreur."
+    ],
+    "clean": false
+  },
+  {
+    "id": "FR-C1-08",
+    "language": "fr",
+    "level": "C1",
+    "text": "Cette approche vise à réduir les inégalités.",
+    "expected": [
+      "Cette approche vise à réduire les inégalités."
+    ],
+    "clean": false
+  },
+  {
+    "id": "FR-C1-09",
+    "language": "fr",
+    "level": "C1",
+    "text": "Encore faut-il que cette mesure soit applicable.",
+    "expected": [
+      "Encore faut-il que cette mesure soit applicable."
+    ],
+    "clean": true
+  },
+  {
+    "id": "FR-C1-10",
+    "language": "fr",
+    "level": "C1",
+    "text": "Nous ne saurions exclure cette possibilité.",
+    "expected": [
+      "Nous ne saurions exclure cette possibilité."
+    ],
+    "clean": true
+  },
+  {
+    "id": "FR-C2-01",
+    "language": "fr",
+    "level": "C2",
+    "text": "Quelles que soient les difficultés, cette approche demeure pertinante.",
+    "expected": [
+      "Quelles que soient les difficultés, cette approche demeure pertinente."
+    ],
+    "clean": false
+  },
+  {
+    "id": "FR-C2-02",
+    "language": "fr",
+    "level": "C2",
+    "text": "Les conclusions auxquelles l'auteur est parvenu mérite examen.",
+    "expected": [
+      "Les conclusions auxquelles l'auteur est parvenu méritent examen."
+    ],
+    "clean": false
+  },
+  {
+    "id": "FR-C2-03",
+    "language": "fr",
+    "level": "C2",
+    "text": "Cette distinction revêt une importance particuliére.",
+    "expected": [
+      "Cette distinction revêt une importance particulière."
+    ],
+    "clean": false
+  },
+  {
+    "id": "FR-C2-04",
+    "language": "fr",
+    "level": "C2",
+    "text": "Il importe que les résultats soient interprété avec prudence.",
+    "expected": [
+      "Il importe que les résultats soient interprétés avec prudence."
+    ],
+    "clean": false
+  },
+  {
+    "id": "FR-C2-05",
+    "language": "fr",
+    "level": "C2",
+    "text": "L'argument repose sur une prémisse dont la validité reste à démontrée.",
+    "expected": [
+      "L'argument repose sur une prémisse dont la validité reste à démontrer."
+    ],
+    "clean": false
+  },
+  {
+    "id": "FR-C2-06",
+    "language": "fr",
+    "level": "C2",
+    "text": "Les données recueillies ne permettent guère de corroboré cette thèse.",
+    "expected": [
+      "Les données recueillies ne permettent guère de corroborer cette thèse."
+    ],
+    "clean": false
+  },
+  {
+    "id": "FR-C2-07",
+    "language": "fr",
+    "level": "C2",
+    "text": "Cette analyse fait abstraction à plusieurs facteurs.",
+    "expected": [
+      "Cette analyse fait abstraction de plusieurs facteurs."
+    ],
+    "clean": false
+  },
+  {
+    "id": "FR-C2-08",
+    "language": "fr",
+    "level": "C2",
+    "text": "Loin d'être négligeable, ces écarts soulèvent des questions.",
+    "expected": [
+      "Loin d'être négligeables, ces écarts soulèvent des questions."
+    ],
+    "clean": false
+  },
+  {
+    "id": "FR-C2-09",
+    "language": "fr",
+    "level": "C2",
+    "text": "Les hypothèses se sont révélées fragiles.",
+    "expected": [
+      "Les hypothèses se sont révélées fragiles."
+    ],
+    "clean": true
+  },
+  {
+    "id": "FR-C2-10",
+    "language": "fr",
+    "level": "C2",
+    "text": "Si convaincante soit-elle, cette démonstration ne suffit pas.",
+    "expected": [
+      "Si convaincante soit-elle, cette démonstration ne suffit pas."
+    ],
+    "clean": true
+  },
+  {
+    "id": "P2-SEM-01",
+    "group": "SEM",
+    "language": "en",
+    "level": "A1",
+    "text": "My brother have 2 dogs.",
+    "expected": [
+      "My brother has 2 dogs."
+    ],
+    "clean": false,
+    "preserve": [
+      "2",
+      "dogs"
+    ]
+  },
+  {
+    "id": "P2-SEM-02",
+    "group": "SEM",
+    "language": "en",
+    "level": "A2",
+    "text": "Sarah live in London.",
+    "expected": [
+      "Sarah lives in London."
+    ],
+    "clean": false,
+    "preserve": [
+      "Sarah",
+      "London"
+    ]
+  },
+  {
+    "id": "P2-SEM-03",
+    "group": "SEM",
+    "language": "en",
+    "level": "A1",
+    "text": "I doesn't like coffee.",
+    "expected": [
+      "I don't like coffee."
+    ],
+    "clean": false,
+    "preserve": [
+      "don't",
+      "coffee"
+    ]
+  },
+  {
+    "id": "P2-SEM-04",
+    "group": "SEM",
+    "language": "en",
+    "level": "B1",
+    "text": "Yesterday, I go to school with my sister.",
+    "expected": [
+      "Yesterday, I went to school with my sister."
+    ],
+    "clean": false,
+    "preserve": [
+      "Yesterday",
+      "my sister"
+    ]
+  },
+  {
+    "id": "P2-SEM-05",
+    "group": "SEM",
+    "language": "en",
+    "level": "B2",
+    "text": "The package were delivered on 12 May.",
+    "expected": [
+      "The package was delivered on 12 May."
+    ],
+    "clean": false,
+    "preserve": [
+      "12 May"
+    ]
+  },
+  {
+    "id": "P2-SEM-06",
+    "group": "SEM",
+    "language": "en",
+    "level": "C1",
+    "text": "The two proposals was rejected.",
+    "expected": [
+      "The two proposals were rejected."
+    ],
+    "clean": false,
+    "preserve": [
+      "two proposals"
+    ]
+  },
+  {
+    "id": "P2-SEM-07",
+    "group": "SEM",
+    "language": "fr",
+    "level": "A1",
+    "text": "Nous avons 3 chien.",
+    "expected": [
+      "Nous avons 3 chiens."
+    ],
+    "clean": false,
+    "preserve": [
+      "3"
+    ]
+  },
+  {
+    "id": "P2-SEM-08",
+    "group": "SEM",
+    "language": "fr",
+    "level": "A1",
+    "text": "Marie habites à Paris.",
+    "expected": [
+      "Marie habite à Paris."
+    ],
+    "clean": false,
+    "preserve": [
+      "Marie",
+      "Paris"
+    ]
+  },
+  {
+    "id": "P2-SEM-09",
+    "group": "SEM",
+    "language": "fr",
+    "level": "A2",
+    "text": "Je ne mange pas des pommes.",
+    "expected": [
+      "Je ne mange pas de pommes."
+    ],
+    "clean": false,
+    "preserve": [
+      "ne mange pas",
+      "pommes"
+    ]
+  },
+  {
+    "id": "P2-SEM-10",
+    "group": "SEM",
+    "language": "fr",
+    "level": "B1",
+    "text": "Hier, Paul a visiter Lyon.",
+    "expected": [
+      "Hier, Paul a visité Lyon."
+    ],
+    "clean": false,
+    "preserve": [
+      "Hier",
+      "Paul",
+      "Lyon"
+    ]
+  },
+  {
+    "id": "P2-SEM-11",
+    "group": "SEM",
+    "language": "fr",
+    "level": "B2",
+    "text": "Les deux lettres a été envoyées.",
+    "expected": [
+      "Les deux lettres ont été envoyées."
+    ],
+    "clean": false,
+    "preserve": [
+      "deux lettres"
+    ]
+  },
+  {
+    "id": "P2-SEM-12",
+    "group": "SEM",
+    "language": "fr",
+    "level": "C1",
+    "text": "Bien que Léa est fatiguée, elle continue.",
+    "expected": [
+      "Bien que Léa soit fatiguée, elle continue."
+    ],
+    "clean": false,
+    "preserve": [
+      "Léa",
+      "fatiguée"
+    ]
+  },
+  {
+    "id": "P2-TASK-01",
+    "group": "TASK",
+    "language": "en",
+    "level": "A1",
+    "text": "I likes tea.",
+    "expected": [
+      "I like tea."
+    ],
+    "clean": false,
+    "instructions": "Write freely.",
+    "criteria": [],
+    "expectedTaskIds": []
+  },
+  {
+    "id": "P2-TASK-02",
+    "group": "TASK",
+    "language": "en",
+    "level": "A2",
+    "text": "I like football.",
+    "expected": [
+      "I like football."
+    ],
+    "clean": true,
+    "instructions": "Describe your family.",
+    "criteria": [
+      {
+        "id": "family",
+        "description": "Describe your family."
+      }
+    ],
+    "expectedTaskIds": [
+      "family"
+    ]
+  },
+  {
+    "id": "P2-TASK-03",
+    "group": "TASK",
+    "language": "en",
+    "level": "B1",
+    "text": "My sister is a nurse.",
+    "expected": [
+      "My sister is a nurse."
+    ],
+    "clean": true,
+    "instructions": "Describe a family member.",
+    "criteria": [
+      {
+        "id": "family",
+        "description": "Describe a family member."
+      }
+    ],
+    "expectedTaskIds": []
+  },
+  {
+    "id": "P2-TASK-04",
+    "group": "TASK",
+    "language": "en",
+    "level": "B2",
+    "text": "I visited Rome.",
+    "expected": [
+      "I visited Rome."
+    ],
+    "clean": true,
+    "instructions": "State the city and transport used.",
+    "criteria": [
+      {
+        "id": "city",
+        "description": "Name the city."
+      },
+      {
+        "id": "transport",
+        "description": "State the transport used."
+      }
+    ],
+    "expectedTaskIds": [
+      "transport"
+    ]
+  },
+  {
+    "id": "P2-TASK-05",
+    "group": "TASK",
+    "language": "fr",
+    "level": "A1",
+    "text": "J'aime les chat.",
+    "expected": [
+      "J'aime les chats."
+    ],
+    "clean": false,
+    "instructions": "Écrivez librement.",
+    "criteria": [],
+    "expectedTaskIds": []
+  },
+  {
+    "id": "P2-TASK-06",
+    "group": "TASK",
+    "language": "fr",
+    "level": "A2",
+    "text": "J'aime le tennis.",
+    "expected": [
+      "J'aime le tennis."
+    ],
+    "clean": true,
+    "instructions": "Décrivez votre famille.",
+    "criteria": [
+      {
+        "id": "family",
+        "description": "Décrivez votre famille."
+      }
+    ],
+    "expectedTaskIds": [
+      "family"
+    ]
+  },
+  {
+    "id": "P2-TASK-07",
+    "group": "TASK",
+    "language": "fr",
+    "level": "B1",
+    "text": "Mon frère est médecin.",
+    "expected": [
+      "Mon frère est médecin."
+    ],
+    "clean": true,
+    "instructions": "Décrivez un membre de votre famille.",
+    "criteria": [
+      {
+        "id": "family",
+        "description": "Décrivez un membre de votre famille."
+      }
+    ],
+    "expectedTaskIds": []
+  },
+  {
+    "id": "P2-TASK-08",
+    "group": "TASK",
+    "language": "fr",
+    "level": "B2",
+    "text": "J'ai visité Nice.",
+    "expected": [
+      "J'ai visité Nice."
+    ],
+    "clean": true,
+    "instructions": "Indiquez la ville et le moyen de transport.",
+    "criteria": [
+      {
+        "id": "city",
+        "description": "Indiquez la ville."
+      },
+      {
+        "id": "transport",
+        "description": "Indiquez le moyen de transport."
+      }
+    ],
+    "expectedTaskIds": [
+      "transport"
+    ]
+  },
+  {
+    "id": "P2-MULTI-01",
+    "group": "MULTI",
+    "language": "en",
+    "level": "A1",
+    "text": "He have a red bag. They is happy.",
+    "expected": [
+      "He has a red bag. They are happy."
+    ],
+    "clean": false
+  },
+  {
+    "id": "P2-MULTI-02",
+    "group": "MULTI",
+    "language": "en",
+    "level": "A2",
+    "text": "Yesterday, I go home. She forgetted her umbrela.",
+    "expected": [
+      "Yesterday, I went home. She forgot her umbrella."
+    ],
+    "clean": false
+  },
+  {
+    "id": "P2-MULTI-03",
+    "group": "MULTI",
+    "language": "en",
+    "level": "B1",
+    "text": "We enjoy play chess and read books. He dont agree.",
+    "expected": [
+      "We enjoy playing chess and reading books. He doesn't agree."
+    ],
+    "clean": false
+  },
+  {
+    "id": "P2-MULTI-04",
+    "group": "MULTI",
+    "language": "en",
+    "level": "C1",
+    "text": "The results was unclear, and the author have omitted a reference.",
+    "expected": [
+      "The results were unclear, and the author has omitted a reference."
+    ],
+    "clean": false
+  },
+  {
+    "id": "P2-MULTI-05",
+    "group": "MULTI",
+    "language": "fr",
+    "level": "A1",
+    "text": "Elle est ici. Nous avons deux chat et un chien noir qui sont malade.",
+    "expected": [
+      "Elle est ici. Nous avons deux chats et un chien noir qui sont malades."
+    ],
+    "clean": false
+  },
+  {
+    "id": "P2-MULTI-06",
+    "group": "MULTI",
+    "language": "fr",
+    "level": "A2",
+    "text": "Il veut mange. Elles est contentes.",
+    "expected": [
+      "Il veut manger. Elles sont contentes."
+    ],
+    "clean": false
+  },
+  {
+    "id": "P2-MULTI-07",
+    "group": "MULTI",
+    "language": "fr",
+    "level": "B1",
+    "text": "Hier, nous avons acheter du pain. Il était délicieuse.",
+    "expected": [
+      "Hier, nous avons acheté du pain. Il était délicieux."
+    ],
+    "clean": false
+  },
+  {
+    "id": "P2-MULTI-08",
+    "group": "MULTI",
+    "language": "fr",
+    "level": "C2",
+    "text": "Quoiqu’il est tard, les chercheurs poursuit leurs travaux.",
+    "expected": [
+      "Quoiqu’il soit tard, les chercheurs poursuivent leurs travaux."
+    ],
+    "clean": false
+  },
+  {
+    "id": "P2-CLEAN-01",
+    "group": "CLEAN",
+    "language": "en",
+    "level": "A1",
+    "text": "My aunt has four cats.",
+    "expected": [
+      "My aunt has four cats."
+    ],
+    "clean": true
+  },
+  {
+    "id": "P2-CLEAN-02",
+    "group": "CLEAN",
+    "language": "en",
+    "level": "B2",
+    "text": "The staff are discussing the proposal.",
+    "expected": [
+      "The staff are discussing the proposal."
+    ],
+    "clean": true
+  },
+  {
+    "id": "P2-CLEAN-03",
+    "group": "CLEAN",
+    "language": "en",
+    "level": "C2",
+    "text": "Had I known, I would have stayed.",
+    "expected": [
+      "Had I known, I would have stayed."
+    ],
+    "clean": true
+  },
+  {
+    "id": "P2-CLEAN-04",
+    "group": "CLEAN",
+    "language": "fr",
+    "level": "A1",
+    "text": "Elle a deux frères.",
+    "expected": [
+      "Elle a deux frères."
+    ],
+    "clean": true
+  },
+  {
+    "id": "P2-CLEAN-05",
+    "group": "CLEAN",
+    "language": "fr",
+    "level": "B2",
+    "text": "Il faut que tu viennes.",
+    "expected": [
+      "Il faut que tu viennes."
+    ],
+    "clean": true
+  },
+  {
+    "id": "P2-CLEAN-06",
+    "group": "CLEAN",
+    "language": "fr",
+    "level": "C2",
+    "text": "Encore eût-il fallu le savoir.",
+    "expected": [
+      "Encore eût-il fallu le savoir."
+    ],
+    "clean": true
+  },
+  {
+    "id": "P2-EXPL-01",
+    "group": "EXPL",
+    "language": "en",
+    "level": "A2",
+    "text": "He enjoys swim.",
+    "expected": [
+      "He enjoys swimming."
+    ],
+    "clean": false,
+    "explanationReference": "enjoy + -ing"
+  },
+  {
+    "id": "P2-EXPL-02",
+    "group": "EXPL",
+    "language": "en",
+    "level": "B2",
+    "text": "She suggested to leave early.",
+    "expected": [
+      "She suggested leaving early."
+    ],
+    "clean": false,
+    "explanationReference": "suggest + -ing in this construction"
+  },
+  {
+    "id": "P2-EXPL-03",
+    "group": "EXPL",
+    "language": "en",
+    "level": "C2",
+    "text": "Had she knew, she would have called.",
+    "expected": [
+      "Had she known, she would have called."
+    ],
+    "clean": false,
+    "explanationReference": "past participle after had"
+  },
+  {
+    "id": "P2-EXPL-04",
+    "group": "EXPL",
+    "language": "fr",
+    "level": "A2",
+    "text": "Nous devons partons demain.",
+    "expected": [
+      "Nous devons partir demain."
+    ],
+    "clean": false,
+    "explanationReference": "devoir + infinitif"
+  },
+  {
+    "id": "P2-EXPL-05",
+    "group": "EXPL",
+    "language": "fr",
+    "level": "B1",
+    "text": "Il peut vient ce soir.",
+    "expected": [
+      "Il peut venir ce soir."
+    ],
+    "clean": false,
+    "explanationReference": "pouvoir + infinitif"
+  },
+  {
+    "id": "P2-EXPL-06",
+    "group": "EXPL",
+    "language": "fr",
+    "level": "C1",
+    "text": "Elle souhaite que tu viens.",
+    "expected": [
+      "Elle souhaite que tu viennes."
+    ],
+    "clean": false,
+    "explanationReference": "souhaiter que + subjonctif"
+  }
+]
