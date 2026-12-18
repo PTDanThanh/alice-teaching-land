@@ -1,11 +1,29 @@
-# KIẾN TRÚC XÂY DỰNG HỆ THỐNG ADMIN QUẢN LÝ ACTIVITY
+# Analytics và Activity
+
+Kiến trúc quản trị Activity và ghi nhận thời gian hoạt động trên trang.
+
+> Nội dung được giữ theo từng tài liệu nguồn; trạng thái/kết quả trong các báo cáo là theo thời điểm ghi trong chính tài liệu.
+
+## Mục lục tài liệu nguồn
+
+- [TICH_HOP_ACTIVITY.md](#source-tich-hop-activity-md)
+- [time-on-site-architecture.md](#source-time-on-site-architecture-md)
+
+---
+
+<a id="source-tich-hop-activity-md"></a>
+
+## KIẾN TRÚC XÂY DỰNG HỆ THỐNG ADMIN QUẢN LÝ ACTIVITY
+
+**Tài liệu nguồn:** `TICH_HOP_ACTIVITY.md`
+
 
 **Dự án:** Alice In Teachingland  
 **Phạm vi:** Quản trị bài viết và hiển thị tại `/activities`  
 **Tài liệu tham chiếu:** `posts.zip`, `activities.zip` do người dùng cung cấp  
 **Trạng thái:** Đề xuất triển khai, **chưa chỉnh sửa mã nguồn dự án**.
 
-## 1. Mục tiêu
+### 1. Mục tiêu
 
 - Admin tạo, chỉnh sửa, lưu nháp, xuất bản, gỡ xuất bản và xóa bài viết Activity.
 - Bài viết gồm tiêu đề, slug, tóm tắt, danh mục, ảnh bìa, nội dung nhiều đoạn, bài nổi bật, ngày đăng.
@@ -13,9 +31,9 @@
 - Giữ giao diện công khai hiện có; tham khảo cách tổ chức trang quản trị trong `posts.zip`.
 - Tái sử dụng kết nối MongoDB, phiên đăng nhập và phân quyền **nếu các module tương ứng tồn tại trong repo đích**.
 
-## 2. Kết quả khảo sát file nguồn
+### 2. Kết quả khảo sát file nguồn
 
-### 2.1. `activities.zip`
+#### 2.1. `activities.zip`
 
 | File đã có trong ZIP | Vai trò hiện tại | Thay đổi đề xuất |
 |---|---|---|
@@ -27,7 +45,7 @@
 
 **Định dạng nội dung hiện tại:** `post.content.map(section => ...)` với `section.heading`, `section.text`. Đây là lý do nên ưu tiên trình soạn thảo **nhiều section** ở giai đoạn đầu để tương thích UI. Rich Text Editor có thể bổ sung ở giai đoạn sau.
 
-### 2.2. `posts.zip`
+#### 2.2. `posts.zip`
 
 | File đã có trong ZIP | Vai trò | Cách tham khảo |
 |---|---|---|
@@ -37,7 +55,7 @@
 
 **Lưu ý:** ZIP `posts.zip` **không chứa** các component `posts-chart`, `create-post-form`, `post-form`, model `Post`, API, media helpers hay định nghĩa permission. Không thể sao chép nguyên hệ thống Posts từ ZIP này; cần đối chiếu các module thực tế trong repository trước khi tích hợp.
 
-## 3. Kiến trúc tổng quan
+### 3. Kiến trúc tổng quan
 
 ```text
 Admin Browser
@@ -63,7 +81,7 @@ Public Browser / SEO
 
 **Quyết định thiết kế:** Trang công khai ưu tiên truy vấn server trực tiếp qua service để phục vụ SEO; không cần gọi HTTP API từ Server Component. Public API `/api/activities` chỉ tạo khi có nhu cầu từ client/mobile.
 
-## 4. Danh sách file cần bổ sung
+### 4. Danh sách file cần bổ sung
 
 > Đường dẫn giả định dự án dùng `app/`, `components/`, `models/`, `lib/`. Nếu repository đang dùng `src/` hoặc route group, đặt tương ứng. Không tạo trùng module đã có.
 
@@ -87,7 +105,7 @@ Public Browser / SEO
 | **Tùy chọn** | `app/api/activities/route.ts` | Public API danh sách khi cần fetch client |
 | **Tùy chọn** | `app/api/activities/[slug]/route.ts` | Public API chi tiết khi cần fetch client |
 
-## 5. File hiện có cần chỉnh sửa
+### 5. File hiện có cần chỉnh sửa
 
 | Đường dẫn | Thay đổi tối thiểu |
 |---|---|
@@ -102,7 +120,7 @@ Public Browser / SEO
 
 **Không nên chỉnh:** Module Flashcards, Quizlet, logic phân quyền của tính năng khác, hoặc giao diện Activity không liên quan.
 
-## 6. MongoDB model đề xuất
+### 6. MongoDB model đề xuất
 
 Collection: `activityposts` (Mongoose model `ActivityPost`).
 
@@ -143,7 +161,7 @@ type ActivityPost = {
 - `featured` chỉ có hiệu lực khi `published`.
 - `authorId` lấy từ session server, không nhận tùy ý từ request body.
 
-## 7. API contract
+### 7. API contract
 
 | Method | Endpoint | Quyền | Kết quả |
 |---|---|---|---|
@@ -176,16 +194,16 @@ Quyền `ACTIVITY_*` là **tên đề xuất**, không khẳng định đã tồ
 }
 ```
 
-## 8. Giao diện Admin
+### 8. Giao diện Admin
 
-### 8.1. Trang danh sách `/admin/activities`
+#### 8.1. Trang danh sách `/admin/activities`
 - Header **Quản lý Activity** + nút **Viết bài mới**.
 - Thống kê tổng, đã đăng, bản nháp (lấy số thật từ API, không hardcode).
 - Tìm kiếm theo title/slug; lọc danh mục và trạng thái; phân trang.
 - Bảng: ảnh bìa, tiêu đề, danh mục, trạng thái, ngày cập nhật, tác giả (nếu có), hành động.
 - Hành động: xem trước, sửa, xuất bản/gỡ đăng, xóa có xác nhận.
 
-### 8.2. Trang tạo/chỉnh sửa
+#### 8.2. Trang tạo/chỉnh sửa
 - Tiêu đề, slug tự đề xuất từ tiêu đề nhưng cho sửa thủ công.
 - Tóm tắt, danh mục `learning`/`sharing`, ảnh bìa + alt text.
 - Editor section: thêm, xóa, sắp xếp các cặp **heading + text** (khớp Activity UI hiện tại).
@@ -195,13 +213,13 @@ Quyền `ACTIVITY_*` là **tên đề xuất**, không khẳng định đã tồ
 
 **Rich text:** `posts.zip` chỉ tham chiếu `PostForm`, không chứa implementation editor. Không thể xác nhận thư viện đang dùng. Giai đoạn 1 dùng section editor; giai đoạn 2 có thể dùng Tiptap hoặc editor hiện có sau khi kiểm tra dependencies. Nếu chuyển sang HTML/JSON rich text, phải cập nhật model, validation và renderer, tránh `dangerouslySetInnerHTML` với nội dung chưa sanitize.
 
-## 9. Media và ảnh bìa
+### 9. Media và ảnh bìa
 
 `posts/[id]/page.tsx` tham chiếu hệ thống `Media`, `filesystem-media`, `serialize-media`, `storage-path`, nhưng các module đó **không có trong ZIP**. Cần kiểm tra repo có sẵn media/upload API không.
 
 Ưu tiên dùng chung upload/media hiện có; lưu URL hoặc media ID theo convention của repo. Không lưu file nhị phân trực tiếp vào document MongoDB. Validate MIME, kích thước, quyền upload và xử lý URL an toàn. Nếu dùng storage cloud, kiểm tra domain cho `next/image`.
 
-## 10. Quy trình hoạt động
+### 10. Quy trình hoạt động
 
 1. Admin đăng nhập → truy cập `/admin/activities` → server kiểm tra session và quyền.
 2. Bấm **Viết bài mới** → nhập metadata, ảnh và sections.
@@ -212,7 +230,7 @@ Quyền `ACTIVITY_*` là **tên đề xuất**, không khẳng định đã tồ
 7. Gỡ bài → PATCH status `draft` → đường dẫn công khai trả 404 sau khi cache cập nhật.
 8. Xóa bài → DELETE có xác nhận → loại khỏi danh sách; xử lý ảnh dùng chung thận trọng, không xóa ảnh đang được bài khác sử dụng.
 
-## 11. Quy tắc bảo mật, SEO và hiệu năng
+### 11. Quy tắc bảo mật, SEO và hiệu năng
 
 - Xác thực và phân quyền **ở server page lẫn API**, không chỉ client.
 - Kiểm tra input, slug và ownership/permission theo chính sách repo.
@@ -223,7 +241,7 @@ Quyền `ACTIVITY_*` là **tên đề xuất**, không khẳng định đã tồ
 - Dùng `revalidatePath()` hoặc chiến lược cache phù hợp sau publish/edit/unpublish; đảm bảo danh sách và trang chi tiết không bị stale.
 - Tránh `JSON.parse(JSON.stringify(...))` tùy tiện ở nhiều nơi; chuẩn hóa Mongoose document thành DTO trong một helper.
 
-## 12. Lộ trình triển khai
+### 12. Lộ trình triển khai
 
 | Giai đoạn | Công việc | Điều kiện hoàn thành |
 |---|---|---|
@@ -234,7 +252,7 @@ Quyền `ACTIVITY_*` là **tên đề xuất**, không khẳng định đã tồ
 | **4. Public UI** | Chuyển Activity sang dữ liệu DB, giữ layout | Bài published hiển thị đúng, draft ẩn |
 | **5. Hoàn thiện** | SEO, cache, migration, tests, responsive | Build/lint/test đạt, không ảnh hưởng Flashcards |
 
-## 13. Di chuyển dữ liệu cũ
+### 13. Di chuyển dữ liệu cũ
 
 - Kiểm tra `data/activities.ts` trong repo thật và đối chiếu shape.
 - Viết script migration **chạy một lần**, map `title/slug/excerpt/category/image/content/updatedAt` sang model mới.
@@ -243,7 +261,7 @@ Quyền `ACTIVITY_*` là **tên đề xuất**, không khẳng định đã tồ
 - Sao lưu trước khi chạy; kiểm tra số lượng, slug trùng và ảnh hợp lệ.
 - Chỉ bỏ import dữ liệu tĩnh sau khi xác minh trang công khai hoạt động với DB.
 
-## 14. Checklist kiểm thử
+### 14. Checklist kiểm thử
 
 - [ ] Người chưa đăng nhập không truy cập được Admin/API ghi.
 - [ ] Người thiếu quyền không thể tạo/sửa/xóa dù gọi API trực tiếp.
@@ -259,7 +277,7 @@ Quyền `ACTIVITY_*` là **tên đề xuất**, không khẳng định đã tồ
 - [ ] Responsive trên mobile/tablet/desktop.
 - [ ] `tsc`, lint, build và smoke test đều đạt.
 
-## 15. Các quyết định cần chốt trước khi code
+### 15. Các quyết định cần chốt trước khi code
 
 1. **Vị trí thư mục thật:** `app/` hay `src/app/`, có route group không?
 2. **Auth:** Repo có `getCurrentSessionUser`, `PERMISSIONS` và role seeding giống `posts.zip` hay dùng cơ chế khác?
@@ -269,3 +287,203 @@ Quyền `ACTIVITY_*` là **tên đề xuất**, không khẳng định đã tồ
 6. **Featured:** Chỉ một bài nổi bật hay nhiều bài?
 
 **Nguyên tắc triển khai:** Không thay thế nguyên file lớn khi không cần; chỉnh tối thiểu, chú thích `//` tại các phần logic mới; giữ layout Activity hiện tại; không ảnh hưởng Admin Flashcards và các chức năng khác.
+
+---
+
+<a id="source-time-on-site-architecture-md"></a>
+
+## Time on Site Architecture
+
+**Tài liệu nguồn:** `time-on-site-architecture.md`
+
+
+### Mục tiêu
+
+Hệ thống theo dõi thời gian người dùng đang ở trên website và lưu tổng thời gian hoạt động vào MongoDB. Mục tiêu là:
+
+1. biết user đang online hay không
+2. ghi nhận thời gian thực tế họ đang mở tab
+3. tránh cộng thời gian khi tab ẩn, background, hoặc không còn active
+4. lưu dữ liệu theo user để dùng cho dashboard/admin hoặc profile cá nhân
+
+---
+
+### Luồng hoạt động
+
+#### 1. Client tracker chạy ở root app
+
+File:
+- `components/analytics/time-on-site.tsx`
+
+Component này chạy ở root layout và theo dõi các sự kiện:
+
+- `visibilitychange`
+- `pagehide`
+- `pageshow`
+- setTimeout heartbeat 30 giây
+
+Mỗi tab sẽ tạo một `tabId` ngẫu nhiên bằng `crypto.randomUUID()`.
+
+Khi tab đang visible, client sẽ gửi request lên API:
+
+- `POST /api/analytics/time-on-site`
+
+Payload mẫu:
+
+```json
+{
+  "tabId": "uuid-here",
+  "event": "heartbeat"
+}
+```
+
+hoặc:
+
+```json
+{
+  "tabId": "uuid-here",
+  "event": "stop"
+}
+```
+
+---
+
+#### 2. API route xác thực và nhận dữ liệu
+
+File:
+- `app/api/analytics/time-on-site/route.ts`
+
+Route có nhiệm vụ:
+
+- kiểm tra origin
+- đọc user hiện tại từ cookie/session
+- validate dữ liệu `tabId` và `event`
+- gọi service lưu thời gian
+
+Nếu user chưa đăng nhập, route sẽ bỏ qua và trả về `success: true, skipped: true` thay vì báo lỗi 401.
+
+Điều này quan trọng vì tracker chạy ở nhiều page, không phải chỉ ở user đã login.
+
+---
+
+#### 3. Service tính thời gian hoạt động
+
+File:
+- `services/analytics/time-on-site.services.ts`
+
+Service này thực hiện việc cộng thời gian chưa được ghi nhận vào `totalTimeOnSiteSeconds`.
+
+##### Cách hoạt động:
+
+- đọc danh sách `timeOnSiteTabs` hiện có trong user document
+- xác định mốc thời gian bắt đầu tính (`timeOnSiteAccountedAt`)
+- tìm thời điểm chốt cuối cùng của các tab còn hoạt động (`_tosUntil`)
+- tính khoảng thời gian từ `timeOnSiteAccountedAt` tới `NOW` nhưng chỉ cộng phần chưa được tính trước đó
+- cập nhật lại:
+  - `totalTimeOnSiteSeconds`
+  - `timeOnSiteAccountedAt`
+  - `timeOnSiteTabs`
+
+##### Mỗi tab lưu gì?
+
+```ts
+{
+  tabId: string,
+  expiresAt: Date
+}
+```
+
+`expiresAt` được cập nhật khi heartbeat tiếp tục, và nếu tab không hoạt động nữa thì sẽ bị loại khỏi danh sách.
+
+---
+
+### Dữ liệu lưu trong MongoDB
+
+File:
+- `src/models/auth/user.model.ts`
+
+Các field quan trọng:
+
+```ts
+loginCount: number;
+lastLoginAt?: Date | null;
+totalTimeOnSiteSeconds: number;
+timeOnSiteAccountedAt?: Date | null;
+timeOnSiteTabs: Array<{
+  tabId: string;
+  expiresAt: Date;
+}>;
+```
+
+#### Ý nghĩa:
+
+- `loginCount`: số lần đăng nhập thành công
+- `lastLoginAt`: thời điểm đăng nhập cuối
+- `totalTimeOnSiteSeconds`: tổng thời gian user đã ở trên website
+- `timeOnSiteAccountedAt`: thời điểm tính toán cuối cùng đã được cộng
+- `timeOnSiteTabs`: danh sách tab đang active và thời gian hết hạn tương ứng
+
+---
+
+### Tại sao không cộng tất cả thời gian mỗi lần?
+
+Vì tab có thể:
+
+- bị ẩn
+- không active
+- đóng browser
+- reload
+- mất kết nối
+
+Nếu cộng trực tiếp từng request mà không kiểm tra lại mốc thời gian, sẽ dễ bị nhân đôi hoặc cộng sai khi tab chuyển trạng thái.
+
+Do đó, hệ thống dùng cơ chế:
+
+- lưu tab trạng thái
+- tính phần chênh lệch chưa ghi nhận
+- cập nhật lại `timeOnSiteAccountedAt`
+
+---
+
+### Dashboard admin
+
+File:
+- `app/(dashboard)/admin/users/page.tsx`
+
+Trang admin đọc dữ liệu user từ `/api/admin/users` và hiển thị:
+
+- số lần đăng nhập
+- thời gian truy cập
+- vai trò, trạng thái, email, v.v.
+
+Dữ liệu hiển thị thời gian hoạt động có dạng:
+
+```ts
+formatTimeOnSite(totalSeconds)
+```
+
+Ví dụ:
+
+- 834.0959999999999 giây → `0 giờ 13 phút 54 giây`
+
+Tùy cách định dạng, có thể đổi sang `HH:mm:ss` nếu muốn sau này.
+
+---
+
+### Ghi nhớ quan trọng
+
+- Đây là tracking thời gian hoạt động của user trên website, không phải session login.
+- Tracker phải chạy ở root app để theo dõi toàn bộ app, không chỉ 1 page.
+- Dữ liệu lưu trong MongoDB theo `User` document, không tạo collection riêng.
+- `timeOnSiteTabs` và `timeOnSiteAccountedAt` là hai mấu chốt để tránh tính trùng thời gian.
+
+---
+
+### Các file liên quan
+
+- `components/analytics/time-on-site.tsx`
+- `app/api/analytics/time-on-site/route.ts`
+- `services/analytics/time-on-site.services.ts`
+- `src/models/auth/user.model.ts`
+- `app/(dashboard)/admin/users/page.tsx`
+- `app/api/admin/users/route.ts`
