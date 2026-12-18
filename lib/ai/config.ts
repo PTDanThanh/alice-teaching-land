@@ -89,6 +89,7 @@ function readInference(
   }
 
   return {
+    gemini: { temperature: optionalTemperature(env[`${prefix}_GEMINI_TEMPERATURE`]) },
     groq: {
       temperature: optionalTemperature(
         env[`${prefix}_GROQ_TEMPERATURE`],
@@ -179,6 +180,10 @@ export function readConfig(
 
   return {
     providers,
+    providerMaxTokens: Object.fromEntries(providers.map(({id}) => [id, integer(
+      task === "writing-assessment" ? env[`${prefix}_${id.toUpperCase()}_MAX_OUTPUT_TOKENS`] : undefined,
+      integer(env[`${prefix}_MAX_OUTPUT_TOKENS`] ?? env.AI_MAX_OUTPUT_TOKENS, 2048, 128, 8192), 128, 8192
+    )])) as Partial<Record<ProviderId, number>>,
 
     // [STAB-002B]
     inference: readInference(task, prefix, env),

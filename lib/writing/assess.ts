@@ -1,4 +1,5 @@
 import "server-only";
+import type { DiagnosticSink } from "./llm-first/diagnostics";
 import { randomUUID } from "node:crypto";
 import { WRITING_WORD_LIMIT_CRITERION, type WritingFeedback, type WritingPromptSnapshot } from "./types";
 import { countWritingWords, createAssessmentContext, type AssessmentSnapshot } from "./pipeline/assessment-context";
@@ -32,6 +33,7 @@ export async function assessWriting(
   text: string,
   prompt: Omit<WritingPromptSnapshot, "promptId">,
   revisionId: string,
+  diagnostics?: DiagnosticSink,
 ): Promise<WritingFeedback[]> {
   const wordLimitFeedback = makeWordLimitFeedback(text, prompt, revisionId);
   const context = createAssessmentContext(
@@ -42,5 +44,5 @@ export async function assessWriting(
   );
 
   const { runLLMFirstProduction } = await import("./pipeline/llm-first-production");
-  return runLLMFirstProduction(context);
+  return runLLMFirstProduction(context, diagnostics);
 }

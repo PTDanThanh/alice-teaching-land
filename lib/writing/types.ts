@@ -66,6 +66,7 @@ export type WritingFeedback = WritingFeedbackBase &
         kind: "language_error";
         category: (typeof WRITING_ERROR_CATEGORIES)[number];
         severity: WritingFeedbackSeverity;
+        /** Status of the complete language-feedback item; unverified explanation content keeps it assessed. */
         verificationStatus?: WritingVerificationStatus;
         errorCode?: string;
         anchor?: WritingTextAnchor;
