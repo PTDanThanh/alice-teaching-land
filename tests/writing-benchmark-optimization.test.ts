@@ -1,0 +1,11 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {equivalentEdit} from '../scripts/writing-benchmark/evaluation';
+import {selectFixtures,quotaWait,persistCooldown,cooldownUntil,replay} from '../scripts/writing-benchmark/optimization';
+import {readFileSync,mkdtempSync,rmSync,writeFileSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+test('equivalent anchor and category, but not incomplete edit',()=>{const g={start:7,end:19,quote:'we encounter',category:'sentence_structure',acceptedReplacements:['do we encounter']};assert.equal(equivalentEdit('Rarely we encounter such resistance.',g,{start:0,end:19,replacement:'Rarely do we encounter',category:'grammar'}),true);assert.equal(equivalentEdit('Rarely we encounter such resistance.',g,{start:7,end:19,replacement:'we encounter',category:'grammar'}),false);});
+test('representative selection covers twelve language-level pairs',()=>{const f=JSON.parse(readFileSync('scripts/writing-generalization-fixtures.json','utf8'));assert.equal(selectFixtures(f,'REP12').length,12);assert.equal(selectFixtures(f,'GA-EN-A1-GRAM,GA-EN-C1-GRAM').length,2);});
+test('quota hint and persistent cooldown',()=>{const dir=mkdtempSync(join(tmpdir(),'gar-opt-'));try{const p=join(dir,'cooldown');assert.equal(quotaWait([{code:'AI_HTTP_429',quota:{retryAfterMs:722000}}]),722000);persistCooldown(p,1234);persistCooldown(p,1000);assert.equal(cooldownUntil(p),1234);}finally{rmSync(dir,{recursive:true,force:true});}});
+test('offline replay preserves input and refuses overwrite',()=>{const dir=mkdtempSync(join(tmpdir(),'gar-replay-'));try{const p=join(dir,'input'),q=join(dir,'output');const fixture=JSON.parse(readFileSync('scripts/writing-generalization-fixtures.json','utf8'))[0];const original=JSON.stringify({rows:[{fixture,run:1,status:'MISSED_ALL',feedback:[],durationMs:1}]});writeFileSync(p,original);assert.equal(replay(p,q).summary.fn,1);assert.equal(readFileSync(p,'utf8'),original);assert.throws(()=>replay(p,q));}finally{rmSync(dir,{recursive:true,force:true});}});

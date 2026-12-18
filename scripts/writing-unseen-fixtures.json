@@ -1,0 +1,1858 @@
+[
+  {
+    "id": "UN-EN-A1-1",
+    "language": "en",
+    "level": "A1",
+    "text": "Her brother work at a bakery.",
+    "expected": [
+      "Her brother works at a bakery."
+    ],
+    "clean": false,
+    "category": "grammar",
+    "group": "UNSEEN_CANDIDATE",
+    "expectedCorrections": [
+      {
+        "start": 12,
+        "end": 16,
+        "quote": "work",
+        "acceptedReplacements": [
+          "works"
+        ],
+        "category": "grammar"
+      }
+    ],
+    "expectedStyle": {
+      "policy": "forbidden"
+    },
+    "expectedTaskIds": []
+  },
+  {
+    "id": "UN-EN-A1-2",
+    "language": "en",
+    "level": "A1",
+    "text": "The sky is blew today.",
+    "expected": [
+      "The sky is blue today."
+    ],
+    "clean": false,
+    "category": "spelling",
+    "group": "UNSEEN_CANDIDATE",
+    "expectedCorrections": [
+      {
+        "start": 11,
+        "end": 15,
+        "quote": "blew",
+        "acceptedReplacements": [
+          "blue"
+        ],
+        "category": "spelling"
+      }
+    ],
+    "expectedStyle": {
+      "policy": "forbidden"
+    },
+    "expectedTaskIds": []
+  },
+  {
+    "id": "UN-EN-A1-3",
+    "language": "en",
+    "level": "A1",
+    "text": "I listen music every evening.",
+    "expected": [
+      "I listen to music every evening."
+    ],
+    "clean": false,
+    "category": "vocabulary",
+    "group": "UNSEEN_CANDIDATE",
+    "expectedCorrections": [
+      {
+        "start": 2,
+        "end": 8,
+        "quote": "listen",
+        "acceptedReplacements": [
+          "listen to"
+        ],
+        "category": "vocabulary"
+      }
+    ],
+    "expectedStyle": {
+      "policy": "forbidden"
+    },
+    "expectedTaskIds": []
+  },
+  {
+    "id": "UN-EN-A1-4",
+    "language": "en",
+    "level": "A1",
+    "text": "My shoes are under the bed.",
+    "expected": [
+      "My shoes are under the bed."
+    ],
+    "clean": true,
+    "category": "clean",
+    "group": "UNSEEN_CANDIDATE",
+    "expectedCorrections": [],
+    "expectedStyle": {
+      "policy": "forbidden"
+    },
+    "expectedTaskIds": []
+  },
+  {
+    "id": "UN-EN-A1-5",
+    "language": "en",
+    "level": "A1",
+    "text": "Where you are going?",
+    "expected": [
+      "Where are you going?"
+    ],
+    "clean": false,
+    "category": "sentence_structure",
+    "group": "UNSEEN_CANDIDATE",
+    "expectedCorrections": [
+      {
+        "start": 6,
+        "end": 13,
+        "quote": "you are",
+        "acceptedReplacements": [
+          "are you"
+        ],
+        "category": "sentence_structure"
+      }
+    ],
+    "expectedStyle": {
+      "policy": "forbidden"
+    },
+    "expectedTaskIds": []
+  },
+  {
+    "id": "UN-EN-A1-6",
+    "language": "en",
+    "level": "A1",
+    "text": "My window is open.",
+    "expected": [
+      "My window is open."
+    ],
+    "clean": true,
+    "category": "task",
+    "group": "UNSEEN_CANDIDATE",
+    "instructions": "Describe your favourite meal.",
+    "criteria": [
+      {
+        "id": "meal",
+        "description": "Describe your favourite meal."
+      }
+    ],
+    "expectedTaskIds": [
+      "meal"
+    ],
+    "expectedCorrections": [],
+    "expectedStyle": {
+      "policy": "forbidden"
+    }
+  },
+  {
+    "id": "UN-EN-A2-1",
+    "language": "en",
+    "level": "A2",
+    "text": "Last night I sleeped well.",
+    "expected": [
+      "Last night I slept well."
+    ],
+    "clean": false,
+    "category": "grammar",
+    "group": "UNSEEN_CANDIDATE",
+    "expectedCorrections": [
+      {
+        "start": 13,
+        "end": 20,
+        "quote": "sleeped",
+        "acceptedReplacements": [
+          "slept"
+        ],
+        "category": "grammar"
+      }
+    ],
+    "expectedStyle": {
+      "policy": "forbidden"
+    },
+    "expectedTaskIds": []
+  },
+  {
+    "id": "UN-EN-A2-2",
+    "language": "en",
+    "level": "A2",
+    "text": "The bus was ful.",
+    "expected": [
+      "The bus was full."
+    ],
+    "clean": false,
+    "category": "spelling",
+    "group": "UNSEEN_CANDIDATE",
+    "expectedCorrections": [
+      {
+        "start": 12,
+        "end": 15,
+        "quote": "ful",
+        "acceptedReplacements": [
+          "full"
+        ],
+        "category": "spelling"
+      }
+    ],
+    "expectedStyle": {
+      "policy": "forbidden"
+    },
+    "expectedTaskIds": []
+  },
+  {
+    "id": "UN-EN-A2-3",
+    "language": "en",
+    "level": "A2",
+    "text": "Can you borrow me your umbrella until tomorrow?",
+    "expected": [
+      "Can you lend me your umbrella until tomorrow?"
+    ],
+    "clean": false,
+    "category": "vocabulary",
+    "group": "UNSEEN_CANDIDATE",
+    "expectedCorrections": [
+      {
+        "start": 8,
+        "end": 14,
+        "quote": "borrow",
+        "acceptedReplacements": [
+          "lend"
+        ],
+        "category": "vocabulary"
+      }
+    ],
+    "expectedStyle": {
+      "policy": "forbidden"
+    },
+    "expectedTaskIds": []
+  },
+  {
+    "id": "UN-EN-A2-4",
+    "language": "en",
+    "level": "A2",
+    "text": "We visited the museum on Sunday.",
+    "expected": [
+      "We visited the museum on Sunday."
+    ],
+    "clean": true,
+    "category": "clean",
+    "group": "UNSEEN_CANDIDATE",
+    "expectedCorrections": [],
+    "expectedStyle": {
+      "policy": "forbidden"
+    },
+    "expectedTaskIds": []
+  },
+  {
+    "id": "UN-EN-A2-5",
+    "language": "en",
+    "level": "A2",
+    "text": "Never I have seen such a view.",
+    "expected": [
+      "Never have I seen such a view."
+    ],
+    "clean": false,
+    "category": "sentence_structure",
+    "group": "UNSEEN_CANDIDATE",
+    "expectedCorrections": [
+      {
+        "start": 6,
+        "end": 12,
+        "quote": "I have",
+        "acceptedReplacements": [
+          "have I"
+        ],
+        "category": "sentence_structure"
+      }
+    ],
+    "expectedStyle": {
+      "policy": "forbidden"
+    },
+    "expectedTaskIds": []
+  },
+  {
+    "id": "UN-EN-A2-6",
+    "language": "en",
+    "level": "A2",
+    "text": "The garden is behind our house.",
+    "expected": [
+      "The garden is behind our house."
+    ],
+    "clean": true,
+    "category": "task",
+    "group": "UNSEEN_CANDIDATE",
+    "instructions": "Describe your favourite meal.",
+    "criteria": [
+      {
+        "id": "meal",
+        "description": "Describe your favourite meal."
+      }
+    ],
+    "expectedTaskIds": [
+      "meal"
+    ],
+    "expectedCorrections": [],
+    "expectedStyle": {
+      "policy": "forbidden"
+    }
+  },
+  {
+    "id": "UN-EN-B1-1",
+    "language": "en",
+    "level": "B1",
+    "text": "She enjoys to swim in the lake.",
+    "expected": [
+      "She enjoys swimming in the lake."
+    ],
+    "clean": false,
+    "category": "grammar",
+    "group": "UNSEEN_CANDIDATE",
+    "expectedCorrections": [
+      {
+        "start": 11,
+        "end": 18,
+        "quote": "to swim",
+        "acceptedReplacements": [
+          "swimming"
+        ],
+        "category": "grammar"
+      }
+    ],
+    "expectedStyle": {
+      "policy": "optional"
+    },
+    "expectedTaskIds": []
+  },
+  {
+    "id": "UN-EN-B1-2",
+    "language": "en",
+    "level": "B1",
+    "text": "The concert was exellent.",
+    "expected": [
+      "The concert was excellent."
+    ],
+    "clean": false,
+    "category": "spelling",
+    "group": "UNSEEN_CANDIDATE",
+    "expectedCorrections": [
+      {
+        "start": 16,
+        "end": 24,
+        "quote": "exellent",
+        "acceptedReplacements": [
+          "excellent"
+        ],
+        "category": "spelling"
+      }
+    ],
+    "expectedStyle": {
+      "policy": "optional"
+    },
+    "expectedTaskIds": []
+  },
+  {
+    "id": "UN-EN-B1-3",
+    "language": "en",
+    "level": "B1",
+    "text": "He made his homework before dinner.",
+    "expected": [
+      "He did his homework before dinner."
+    ],
+    "clean": false,
+    "category": "vocabulary",
+    "group": "UNSEEN_CANDIDATE",
+    "expectedCorrections": [
+      {
+        "start": 3,
+        "end": 7,
+        "quote": "made",
+        "acceptedReplacements": [
+          "did"
+        ],
+        "category": "vocabulary"
+      }
+    ],
+    "expectedStyle": {
+      "policy": "optional"
+    },
+    "expectedTaskIds": []
+  },
+  {
+    "id": "UN-EN-B1-4",
+    "language": "en",
+    "level": "B1",
+    "text": "I have been waiting since noon.",
+    "expected": [
+      "I have been waiting since noon."
+    ],
+    "clean": true,
+    "category": "clean",
+    "group": "UNSEEN_CANDIDATE",
+    "expectedCorrections": [],
+    "expectedStyle": {
+      "policy": "forbidden"
+    },
+    "expectedTaskIds": []
+  },
+  {
+    "id": "UN-EN-B1-5",
+    "language": "en",
+    "level": "B1",
+    "text": "Only later we realised the mistake.",
+    "expected": [
+      "Only later did we realise the mistake."
+    ],
+    "clean": false,
+    "category": "sentence_structure",
+    "group": "UNSEEN_CANDIDATE",
+    "expectedCorrections": [
+      {
+        "start": 11,
+        "end": 22,
+        "quote": "we realised",
+        "acceptedReplacements": [
+          "did we realise"
+        ],
+        "category": "sentence_structure"
+      }
+    ],
+    "expectedStyle": {
+      "policy": "optional"
+    },
+    "expectedTaskIds": []
+  },
+  {
+    "id": "UN-EN-B1-6",
+    "language": "en",
+    "level": "B1",
+    "text": "She enjoys to swim in the lake. The concert was exellent.",
+    "expected": [
+      "She enjoys swimming in the lake. The concert was excellent."
+    ],
+    "clean": false,
+    "category": "mixed",
+    "group": "UNSEEN_CANDIDATE",
+    "expectedCorrections": [
+      {
+        "start": 11,
+        "end": 18,
+        "quote": "to swim",
+        "acceptedReplacements": [
+          "swimming"
+        ],
+        "category": "grammar"
+      },
+      {
+        "start": 48,
+        "end": 56,
+        "quote": "exellent",
+        "acceptedReplacements": [
+          "excellent"
+        ],
+        "category": "spelling"
+      }
+    ],
+    "expectedStyle": {
+      "policy": "optional"
+    },
+    "expectedTaskIds": []
+  },
+  {
+    "id": "UN-EN-B2-1",
+    "language": "en",
+    "level": "B2",
+    "text": "The information are confidential.",
+    "expected": [
+      "The information is confidential."
+    ],
+    "clean": false,
+    "category": "grammar",
+    "group": "UNSEEN_CANDIDATE",
+    "expectedCorrections": [
+      {
+        "start": 16,
+        "end": 19,
+        "quote": "are",
+        "acceptedReplacements": [
+          "is"
+        ],
+        "category": "grammar"
+      }
+    ],
+    "expectedStyle": {
+      "policy": "optional"
+    },
+    "expectedTaskIds": []
+  },
+  {
+    "id": "UN-EN-B2-2",
+    "language": "en",
+    "level": "B2",
+    "text": "The committee reached a concensus.",
+    "expected": [
+      "The committee reached a consensus."
+    ],
+    "clean": false,
+    "category": "spelling",
+    "group": "UNSEEN_CANDIDATE",
+    "expectedCorrections": [
+      {
+        "start": 24,
+        "end": 33,
+        "quote": "concensus",
+        "acceptedReplacements": [
+          "consensus"
+        ],
+        "category": "spelling"
+      }
+    ],
+    "expectedStyle": {
+      "policy": "optional"
+    },
+    "expectedTaskIds": []
+  },
+  {
+    "id": "UN-EN-B2-3",
+    "language": "en",
+    "level": "B2",
+    "text": "She paid attention to the lecture but did a serious mistake.",
+    "expected": [
+      "She paid attention to the lecture but made a serious mistake."
+    ],
+    "clean": false,
+    "category": "vocabulary",
+    "group": "UNSEEN_CANDIDATE",
+    "expectedCorrections": [
+      {
+        "start": 38,
+        "end": 41,
+        "quote": "did",
+        "acceptedReplacements": [
+          "made"
+        ],
+        "category": "vocabulary"
+      }
+    ],
+    "expectedStyle": {
+      "policy": "optional"
+    },
+    "expectedTaskIds": []
+  },
+  {
+    "id": "UN-EN-B2-4",
+    "language": "en",
+    "level": "B2",
+    "text": "The proposal was rejected despite its merits.",
+    "expected": [
+      "The proposal was rejected despite its merits."
+    ],
+    "clean": true,
+    "category": "clean",
+    "group": "UNSEEN_CANDIDATE",
+    "expectedCorrections": [],
+    "expectedStyle": {
+      "policy": "forbidden"
+    },
+    "expectedTaskIds": []
+  },
+  {
+    "id": "UN-EN-B2-5",
+    "language": "en",
+    "level": "B2",
+    "text": "Under no circumstances you should disclose the password.",
+    "expected": [
+      "Under no circumstances should you disclose the password."
+    ],
+    "clean": false,
+    "category": "sentence_structure",
+    "group": "UNSEEN_CANDIDATE",
+    "expectedCorrections": [
+      {
+        "start": 23,
+        "end": 33,
+        "quote": "you should",
+        "acceptedReplacements": [
+          "should you"
+        ],
+        "category": "sentence_structure"
+      }
+    ],
+    "expectedStyle": {
+      "policy": "optional"
+    },
+    "expectedTaskIds": []
+  },
+  {
+    "id": "UN-EN-B2-6",
+    "language": "en",
+    "level": "B2",
+    "text": "The information are confidential. The committee reached a concensus.",
+    "expected": [
+      "The information is confidential. The committee reached a consensus."
+    ],
+    "clean": false,
+    "category": "mixed",
+    "group": "UNSEEN_CANDIDATE",
+    "expectedCorrections": [
+      {
+        "start": 16,
+        "end": 19,
+        "quote": "are",
+        "acceptedReplacements": [
+          "is"
+        ],
+        "category": "grammar"
+      },
+      {
+        "start": 58,
+        "end": 67,
+        "quote": "concensus",
+        "acceptedReplacements": [
+          "consensus"
+        ],
+        "category": "spelling"
+      }
+    ],
+    "expectedStyle": {
+      "policy": "optional"
+    },
+    "expectedTaskIds": []
+  },
+  {
+    "id": "UN-EN-C1-1",
+    "language": "en",
+    "level": "C1",
+    "text": "Had the train arrived earlier, we would have catch the ferry.",
+    "expected": [
+      "Had the train arrived earlier, we would have caught the ferry."
+    ],
+    "clean": false,
+    "category": "grammar",
+    "group": "UNSEEN_CANDIDATE",
+    "expectedCorrections": [
+      {
+        "start": 45,
+        "end": 50,
+        "quote": "catch",
+        "acceptedReplacements": [
+          "caught"
+        ],
+        "category": "grammar"
+      }
+    ],
+    "expectedStyle": {
+      "policy": "optional"
+    },
+    "expectedTaskIds": []
+  },
+  {
+    "id": "UN-EN-C1-2",
+    "language": "en",
+    "level": "C1",
+    "text": "The evidence is inconclussive.",
+    "expected": [
+      "The evidence is inconclusive."
+    ],
+    "clean": false,
+    "category": "spelling",
+    "group": "UNSEEN_CANDIDATE",
+    "expectedCorrections": [
+      {
+        "start": 16,
+        "end": 29,
+        "quote": "inconclussive",
+        "acceptedReplacements": [
+          "inconclusive"
+        ],
+        "category": "spelling"
+      }
+    ],
+    "expectedStyle": {
+      "policy": "optional"
+    },
+    "expectedTaskIds": []
+  },
+  {
+    "id": "UN-EN-C1-3",
+    "language": "en",
+    "level": "C1",
+    "text": "The new policy had a profound affect on morale.",
+    "expected": [
+      "The new policy had a profound effect on morale."
+    ],
+    "clean": false,
+    "category": "vocabulary",
+    "group": "UNSEEN_CANDIDATE",
+    "expectedCorrections": [
+      {
+        "start": 30,
+        "end": 36,
+        "quote": "affect",
+        "acceptedReplacements": [
+          "effect"
+        ],
+        "category": "vocabulary"
+      }
+    ],
+    "expectedStyle": {
+      "policy": "optional"
+    },
+    "expectedTaskIds": []
+  },
+  {
+    "id": "UN-EN-C1-4",
+    "language": "en",
+    "level": "C1",
+    "text": "The findings warrant further investigation.",
+    "expected": [
+      "The findings warrant further investigation."
+    ],
+    "clean": true,
+    "category": "clean",
+    "group": "UNSEEN_CANDIDATE",
+    "expectedCorrections": [],
+    "expectedStyle": {
+      "policy": "forbidden"
+    },
+    "expectedTaskIds": []
+  },
+  {
+    "id": "UN-EN-C1-5",
+    "language": "en",
+    "level": "C1",
+    "text": "Had the train arrived earlier, we would have catch the ferry. The evidence is inconclussive.",
+    "expected": [
+      "Had the train arrived earlier, we would have caught the ferry. The evidence is inconclusive."
+    ],
+    "clean": false,
+    "category": "mixed",
+    "group": "UNSEEN_CANDIDATE",
+    "expectedCorrections": [
+      {
+        "start": 45,
+        "end": 50,
+        "quote": "catch",
+        "acceptedReplacements": [
+          "caught"
+        ],
+        "category": "grammar"
+      },
+      {
+        "start": 78,
+        "end": 91,
+        "quote": "inconclussive",
+        "acceptedReplacements": [
+          "inconclusive"
+        ],
+        "category": "spelling"
+      }
+    ],
+    "expectedStyle": {
+      "policy": "optional"
+    },
+    "expectedTaskIds": []
+  },
+  {
+    "id": "UN-EN-C1-6",
+    "language": "en",
+    "level": "C1",
+    "text": "The plan is useful. Its useful features make it useful for teams.",
+    "expected": [
+      "The plan is useful. Its useful features make it useful for teams."
+    ],
+    "clean": true,
+    "category": "style",
+    "group": "UNSEEN_CANDIDATE",
+    "instructions": "Use varied formal language.",
+    "expectedCorrections": [],
+    "expectedStyle": {
+      "policy": "required"
+    },
+    "expectedTaskIds": []
+  },
+  {
+    "id": "UN-EN-C2-1",
+    "language": "en",
+    "level": "C2",
+    "text": "Had the witness known the truth, she would have spoke sooner.",
+    "expected": [
+      "Had the witness known the truth, she would have spoken sooner."
+    ],
+    "clean": false,
+    "category": "grammar",
+    "group": "UNSEEN_CANDIDATE",
+    "expectedCorrections": [
+      {
+        "start": 48,
+        "end": 53,
+        "quote": "spoke",
+        "acceptedReplacements": [
+          "spoken"
+        ],
+        "category": "grammar"
+      }
+    ],
+    "expectedStyle": {
+      "policy": "optional"
+    },
+    "expectedTaskIds": []
+  },
+  {
+    "id": "UN-EN-C2-2",
+    "language": "en",
+    "level": "C2",
+    "text": "The distinction is imperceptable.",
+    "expected": [
+      "The distinction is imperceptible."
+    ],
+    "clean": false,
+    "category": "spelling",
+    "group": "UNSEEN_CANDIDATE",
+    "expectedCorrections": [
+      {
+        "start": 19,
+        "end": 32,
+        "quote": "imperceptable",
+        "acceptedReplacements": [
+          "imperceptible"
+        ],
+        "category": "spelling"
+      }
+    ],
+    "expectedStyle": {
+      "policy": "optional"
+    },
+    "expectedTaskIds": []
+  },
+  {
+    "id": "UN-EN-C2-3",
+    "language": "en",
+    "level": "C2",
+    "text": "The report draws attention to the need to take a decision and make responsibility for it.",
+    "expected": [
+      "The report draws attention to the need to take a decision and take responsibility for it."
+    ],
+    "clean": false,
+    "category": "vocabulary",
+    "group": "UNSEEN_CANDIDATE",
+    "expectedCorrections": [
+      {
+        "start": 62,
+        "end": 66,
+        "quote": "make",
+        "acceptedReplacements": [
+          "take"
+        ],
+        "category": "vocabulary"
+      }
+    ],
+    "expectedStyle": {
+      "policy": "optional"
+    },
+    "expectedTaskIds": []
+  },
+  {
+    "id": "UN-EN-C2-4",
+    "language": "en",
+    "level": "C2",
+    "text": "Notwithstanding these reservations, the argument remains persuasive.",
+    "expected": [
+      "Notwithstanding these reservations, the argument remains persuasive."
+    ],
+    "clean": true,
+    "category": "clean",
+    "group": "UNSEEN_CANDIDATE",
+    "expectedCorrections": [],
+    "expectedStyle": {
+      "policy": "forbidden"
+    },
+    "expectedTaskIds": []
+  },
+  {
+    "id": "UN-EN-C2-5",
+    "language": "en",
+    "level": "C2",
+    "text": "Had the witness known the truth, she would have spoke sooner. The distinction is imperceptable.",
+    "expected": [
+      "Had the witness known the truth, she would have spoken sooner. The distinction is imperceptible."
+    ],
+    "clean": false,
+    "category": "mixed",
+    "group": "UNSEEN_CANDIDATE",
+    "expectedCorrections": [
+      {
+        "start": 48,
+        "end": 53,
+        "quote": "spoke",
+        "acceptedReplacements": [
+          "spoken"
+        ],
+        "category": "grammar"
+      },
+      {
+        "start": 81,
+        "end": 94,
+        "quote": "imperceptable",
+        "acceptedReplacements": [
+          "imperceptible"
+        ],
+        "category": "spelling"
+      }
+    ],
+    "expectedStyle": {
+      "policy": "optional"
+    },
+    "expectedTaskIds": []
+  },
+  {
+    "id": "UN-EN-C2-6",
+    "language": "en",
+    "level": "C2",
+    "text": "The argument is convincing. It is convincing because it contains convincing examples.",
+    "expected": [
+      "The argument is convincing. It is convincing because it contains convincing examples."
+    ],
+    "clean": true,
+    "category": "style",
+    "group": "UNSEEN_CANDIDATE",
+    "instructions": "Use varied formal language.",
+    "expectedCorrections": [],
+    "expectedStyle": {
+      "policy": "required"
+    },
+    "expectedTaskIds": []
+  },
+  {
+    "id": "UN-FR-A1-1",
+    "language": "fr",
+    "level": "A1",
+    "text": "Mon père travaillent au marché.",
+    "expected": [
+      "Mon père travaille au marché."
+    ],
+    "clean": false,
+    "category": "grammar",
+    "group": "UNSEEN_CANDIDATE",
+    "expectedCorrections": [
+      {
+        "start": 9,
+        "end": 20,
+        "quote": "travaillent",
+        "acceptedReplacements": [
+          "travaille"
+        ],
+        "category": "grammar"
+      }
+    ],
+    "expectedStyle": {
+      "policy": "forbidden"
+    },
+    "expectedTaskIds": []
+  },
+  {
+    "id": "UN-FR-A1-2",
+    "language": "fr",
+    "level": "A1",
+    "text": "Je mange une pome.",
+    "expected": [
+      "Je mange une pomme."
+    ],
+    "clean": false,
+    "category": "spelling",
+    "group": "UNSEEN_CANDIDATE",
+    "expectedCorrections": [
+      {
+        "start": 13,
+        "end": 17,
+        "quote": "pome",
+        "acceptedReplacements": [
+          "pomme"
+        ],
+        "category": "spelling"
+      }
+    ],
+    "expectedStyle": {
+      "policy": "forbidden"
+    },
+    "expectedTaskIds": []
+  },
+  {
+    "id": "UN-FR-A1-3",
+    "language": "fr",
+    "level": "A1",
+    "text": "Je fais une décision importante.",
+    "expected": [
+      "Je prends une décision importante."
+    ],
+    "clean": false,
+    "category": "vocabulary",
+    "group": "UNSEEN_CANDIDATE",
+    "expectedCorrections": [
+      {
+        "start": 3,
+        "end": 7,
+        "quote": "fais",
+        "acceptedReplacements": [
+          "prends"
+        ],
+        "category": "vocabulary"
+      }
+    ],
+    "expectedStyle": {
+      "policy": "forbidden"
+    },
+    "expectedTaskIds": []
+  },
+  {
+    "id": "UN-FR-A1-4",
+    "language": "fr",
+    "level": "A1",
+    "text": "Le chat dort sur le canapé.",
+    "expected": [
+      "Le chat dort sur le canapé."
+    ],
+    "clean": true,
+    "category": "clean",
+    "group": "UNSEEN_CANDIDATE",
+    "expectedCorrections": [],
+    "expectedStyle": {
+      "policy": "forbidden"
+    },
+    "expectedTaskIds": []
+  },
+  {
+    "id": "UN-FR-A1-5",
+    "language": "fr",
+    "level": "A1",
+    "text": "Où tu vas est-ce que ?",
+    "expected": [
+      "Où est-ce que tu vas ?"
+    ],
+    "clean": false,
+    "category": "sentence_structure",
+    "group": "UNSEEN_CANDIDATE",
+    "expectedCorrections": [
+      {
+        "start": 3,
+        "end": 20,
+        "quote": "tu vas est-ce que",
+        "acceptedReplacements": [
+          "est-ce que tu vas"
+        ],
+        "category": "sentence_structure"
+      }
+    ],
+    "expectedStyle": {
+      "policy": "forbidden"
+    },
+    "expectedTaskIds": []
+  },
+  {
+    "id": "UN-FR-A1-6",
+    "language": "fr",
+    "level": "A1",
+    "text": "Ma fenêtre est ouverte.",
+    "expected": [
+      "Ma fenêtre est ouverte."
+    ],
+    "clean": true,
+    "category": "task",
+    "group": "UNSEEN_CANDIDATE",
+    "instructions": "Décrivez votre plat préféré.",
+    "criteria": [
+      {
+        "id": "meal",
+        "description": "Décrivez votre plat préféré."
+      }
+    ],
+    "expectedTaskIds": [
+      "meal"
+    ],
+    "expectedCorrections": [],
+    "expectedStyle": {
+      "policy": "forbidden"
+    }
+  },
+  {
+    "id": "UN-FR-A2-1",
+    "language": "fr",
+    "level": "A2",
+    "text": "Hier, elles ont prendu le bus.",
+    "expected": [
+      "Hier, elles ont pris le bus."
+    ],
+    "clean": false,
+    "category": "grammar",
+    "group": "UNSEEN_CANDIDATE",
+    "expectedCorrections": [
+      {
+        "start": 16,
+        "end": 22,
+        "quote": "prendu",
+        "acceptedReplacements": [
+          "pris"
+        ],
+        "category": "grammar"
+      }
+    ],
+    "expectedStyle": {
+      "policy": "forbidden"
+    },
+    "expectedTaskIds": []
+  },
+  {
+    "id": "UN-FR-A2-2",
+    "language": "fr",
+    "level": "A2",
+    "text": "Le voyage était magnifque.",
+    "expected": [
+      "Le voyage était magnifique."
+    ],
+    "clean": false,
+    "category": "spelling",
+    "group": "UNSEEN_CANDIDATE",
+    "expectedCorrections": [
+      {
+        "start": 16,
+        "end": 25,
+        "quote": "magnifque",
+        "acceptedReplacements": [
+          "magnifique"
+        ],
+        "category": "spelling"
+      }
+    ],
+    "expectedStyle": {
+      "policy": "forbidden"
+    },
+    "expectedTaskIds": []
+  },
+  {
+    "id": "UN-FR-A2-3",
+    "language": "fr",
+    "level": "A2",
+    "text": "Elle a pris une douche puis a commis son lit.",
+    "expected": [
+      "Elle a pris une douche puis a fait son lit."
+    ],
+    "clean": false,
+    "category": "vocabulary",
+    "group": "UNSEEN_CANDIDATE",
+    "expectedCorrections": [
+      {
+        "start": 30,
+        "end": 36,
+        "quote": "commis",
+        "acceptedReplacements": [
+          "fait"
+        ],
+        "category": "vocabulary"
+      }
+    ],
+    "expectedStyle": {
+      "policy": "forbidden"
+    },
+    "expectedTaskIds": []
+  },
+  {
+    "id": "UN-FR-A2-4",
+    "language": "fr",
+    "level": "A2",
+    "text": "Nous avons visité un château.",
+    "expected": [
+      "Nous avons visité un château."
+    ],
+    "clean": true,
+    "category": "clean",
+    "group": "UNSEEN_CANDIDATE",
+    "expectedCorrections": [],
+    "expectedStyle": {
+      "policy": "forbidden"
+    },
+    "expectedTaskIds": []
+  },
+  {
+    "id": "UN-FR-A2-5",
+    "language": "fr",
+    "level": "A2",
+    "text": "Pourquoi il est parti est-ce que ?",
+    "expected": [
+      "Pourquoi est-ce qu’il est parti ?"
+    ],
+    "clean": false,
+    "category": "sentence_structure",
+    "group": "UNSEEN_CANDIDATE",
+    "expectedCorrections": [
+      {
+        "start": 9,
+        "end": 32,
+        "quote": "il est parti est-ce que",
+        "acceptedReplacements": [
+          "est-ce qu’il est parti"
+        ],
+        "category": "sentence_structure"
+      }
+    ],
+    "expectedStyle": {
+      "policy": "forbidden"
+    },
+    "expectedTaskIds": []
+  },
+  {
+    "id": "UN-FR-A2-6",
+    "language": "fr",
+    "level": "A2",
+    "text": "Le train arrive à neuf heures.",
+    "expected": [
+      "Le train arrive à neuf heures."
+    ],
+    "clean": true,
+    "category": "task",
+    "group": "UNSEEN_CANDIDATE",
+    "instructions": "Décrivez votre plat préféré.",
+    "criteria": [
+      {
+        "id": "meal",
+        "description": "Décrivez votre plat préféré."
+      }
+    ],
+    "expectedTaskIds": [
+      "meal"
+    ],
+    "expectedCorrections": [],
+    "expectedStyle": {
+      "policy": "forbidden"
+    }
+  },
+  {
+    "id": "UN-FR-B1-1",
+    "language": "fr",
+    "level": "B1",
+    "text": "Elle souhaite part demain.",
+    "expected": [
+      "Elle souhaite partir demain."
+    ],
+    "clean": false,
+    "category": "grammar",
+    "group": "UNSEEN_CANDIDATE",
+    "expectedCorrections": [
+      {
+        "start": 14,
+        "end": 18,
+        "quote": "part",
+        "acceptedReplacements": [
+          "partir"
+        ],
+        "category": "grammar"
+      }
+    ],
+    "expectedStyle": {
+      "policy": "optional"
+    },
+    "expectedTaskIds": []
+  },
+  {
+    "id": "UN-FR-B1-2",
+    "language": "fr",
+    "level": "B1",
+    "text": "Le spectacle était surprenent.",
+    "expected": [
+      "Le spectacle était surprenant."
+    ],
+    "clean": false,
+    "category": "spelling",
+    "group": "UNSEEN_CANDIDATE",
+    "expectedCorrections": [
+      {
+        "start": 19,
+        "end": 29,
+        "quote": "surprenent",
+        "acceptedReplacements": [
+          "surprenant"
+        ],
+        "category": "spelling"
+      }
+    ],
+    "expectedStyle": {
+      "policy": "optional"
+    },
+    "expectedTaskIds": []
+  },
+  {
+    "id": "UN-FR-B1-3",
+    "language": "fr",
+    "level": "B1",
+    "text": "Il a commis une décision.",
+    "expected": [
+      "Il a pris une décision."
+    ],
+    "clean": false,
+    "category": "vocabulary",
+    "group": "UNSEEN_CANDIDATE",
+    "expectedCorrections": [
+      {
+        "start": 5,
+        "end": 11,
+        "quote": "commis",
+        "acceptedReplacements": [
+          "pris"
+        ],
+        "category": "vocabulary"
+      }
+    ],
+    "expectedStyle": {
+      "policy": "optional"
+    },
+    "expectedTaskIds": []
+  },
+  {
+    "id": "UN-FR-B1-4",
+    "language": "fr",
+    "level": "B1",
+    "text": "Je lui ai demandé de patienter.",
+    "expected": [
+      "Je lui ai demandé de patienter."
+    ],
+    "clean": true,
+    "category": "clean",
+    "group": "UNSEEN_CANDIDATE",
+    "expectedCorrections": [],
+    "expectedStyle": {
+      "policy": "forbidden"
+    },
+    "expectedTaskIds": []
+  },
+  {
+    "id": "UN-FR-B1-5",
+    "language": "fr",
+    "level": "B1",
+    "text": "Ce livre je ne sais pas où est-il.",
+    "expected": [
+      "Ce livre je ne sais pas où il est."
+    ],
+    "clean": false,
+    "category": "sentence_structure",
+    "group": "UNSEEN_CANDIDATE",
+    "expectedCorrections": [
+      {
+        "start": 27,
+        "end": 33,
+        "quote": "est-il",
+        "acceptedReplacements": [
+          "il est"
+        ],
+        "category": "sentence_structure"
+      }
+    ],
+    "expectedStyle": {
+      "policy": "optional"
+    },
+    "expectedTaskIds": []
+  },
+  {
+    "id": "UN-FR-B1-6",
+    "language": "fr",
+    "level": "B1",
+    "text": "Elle souhaite part demain. Le spectacle était surprenent.",
+    "expected": [
+      "Elle souhaite partir demain. Le spectacle était surprenant."
+    ],
+    "clean": false,
+    "category": "mixed",
+    "group": "UNSEEN_CANDIDATE",
+    "expectedCorrections": [
+      {
+        "start": 14,
+        "end": 18,
+        "quote": "part",
+        "acceptedReplacements": [
+          "partir"
+        ],
+        "category": "grammar"
+      },
+      {
+        "start": 46,
+        "end": 56,
+        "quote": "surprenent",
+        "acceptedReplacements": [
+          "surprenant"
+        ],
+        "category": "spelling"
+      }
+    ],
+    "expectedStyle": {
+      "policy": "optional"
+    },
+    "expectedTaskIds": []
+  },
+  {
+    "id": "UN-FR-B2-1",
+    "language": "fr",
+    "level": "B2",
+    "text": "Les photos que nous avons pris sont nettes.",
+    "expected": [
+      "Les photos que nous avons prises sont nettes."
+    ],
+    "clean": false,
+    "category": "grammar",
+    "group": "UNSEEN_CANDIDATE",
+    "expectedCorrections": [
+      {
+        "start": 26,
+        "end": 30,
+        "quote": "pris",
+        "acceptedReplacements": [
+          "prises"
+        ],
+        "category": "grammar"
+      }
+    ],
+    "expectedStyle": {
+      "policy": "optional"
+    },
+    "expectedTaskIds": []
+  },
+  {
+    "id": "UN-FR-B2-2",
+    "language": "fr",
+    "level": "B2",
+    "text": "Cette démarche est néccessaire.",
+    "expected": [
+      "Cette démarche est nécessaire."
+    ],
+    "clean": false,
+    "category": "spelling",
+    "group": "UNSEEN_CANDIDATE",
+    "expectedCorrections": [
+      {
+        "start": 19,
+        "end": 30,
+        "quote": "néccessaire",
+        "acceptedReplacements": [
+          "nécessaire"
+        ],
+        "category": "spelling"
+      }
+    ],
+    "expectedStyle": {
+      "policy": "optional"
+    },
+    "expectedTaskIds": []
+  },
+  {
+    "id": "UN-FR-B2-3",
+    "language": "fr",
+    "level": "B2",
+    "text": "Le candidat a posé sa candidature puis a commis un discours.",
+    "expected": [
+      "Le candidat a posé sa candidature puis a prononcé un discours."
+    ],
+    "clean": false,
+    "category": "vocabulary",
+    "group": "UNSEEN_CANDIDATE",
+    "expectedCorrections": [
+      {
+        "start": 41,
+        "end": 47,
+        "quote": "commis",
+        "acceptedReplacements": [
+          "prononcé"
+        ],
+        "category": "vocabulary"
+      }
+    ],
+    "expectedStyle": {
+      "policy": "optional"
+    },
+    "expectedTaskIds": []
+  },
+  {
+    "id": "UN-FR-B2-4",
+    "language": "fr",
+    "level": "B2",
+    "text": "Les résultats ont été publiés ce matin.",
+    "expected": [
+      "Les résultats ont été publiés ce matin."
+    ],
+    "clean": true,
+    "category": "clean",
+    "group": "UNSEEN_CANDIDATE",
+    "expectedCorrections": [],
+    "expectedStyle": {
+      "policy": "forbidden"
+    },
+    "expectedTaskIds": []
+  },
+  {
+    "id": "UN-FR-B2-5",
+    "language": "fr",
+    "level": "B2",
+    "text": "Je me demande pourquoi est-elle absente.",
+    "expected": [
+      "Je me demande pourquoi elle est absente."
+    ],
+    "clean": false,
+    "category": "sentence_structure",
+    "group": "UNSEEN_CANDIDATE",
+    "expectedCorrections": [
+      {
+        "start": 23,
+        "end": 31,
+        "quote": "est-elle",
+        "acceptedReplacements": [
+          "elle est"
+        ],
+        "category": "sentence_structure"
+      }
+    ],
+    "expectedStyle": {
+      "policy": "optional"
+    },
+    "expectedTaskIds": []
+  },
+  {
+    "id": "UN-FR-B2-6",
+    "language": "fr",
+    "level": "B2",
+    "text": "Les photos que nous avons pris sont nettes. Cette démarche est néccessaire.",
+    "expected": [
+      "Les photos que nous avons prises sont nettes. Cette démarche est nécessaire."
+    ],
+    "clean": false,
+    "category": "mixed",
+    "group": "UNSEEN_CANDIDATE",
+    "expectedCorrections": [
+      {
+        "start": 26,
+        "end": 30,
+        "quote": "pris",
+        "acceptedReplacements": [
+          "prises"
+        ],
+        "category": "grammar"
+      },
+      {
+        "start": 63,
+        "end": 74,
+        "quote": "néccessaire",
+        "acceptedReplacements": [
+          "nécessaire"
+        ],
+        "category": "spelling"
+      }
+    ],
+    "expectedStyle": {
+      "policy": "optional"
+    },
+    "expectedTaskIds": []
+  },
+  {
+    "id": "UN-FR-C1-1",
+    "language": "fr",
+    "level": "C1",
+    "text": "Il faut que chacun comprend les enjeux.",
+    "expected": [
+      "Il faut que chacun comprenne les enjeux."
+    ],
+    "clean": false,
+    "category": "grammar",
+    "group": "UNSEEN_CANDIDATE",
+    "expectedCorrections": [
+      {
+        "start": 19,
+        "end": 27,
+        "quote": "comprend",
+        "acceptedReplacements": [
+          "comprenne"
+        ],
+        "category": "grammar"
+      }
+    ],
+    "expectedStyle": {
+      "policy": "optional"
+    },
+    "expectedTaskIds": []
+  },
+  {
+    "id": "UN-FR-C1-2",
+    "language": "fr",
+    "level": "C1",
+    "text": "Cette analyse est rigourreuse.",
+    "expected": [
+      "Cette analyse est rigoureuse."
+    ],
+    "clean": false,
+    "category": "spelling",
+    "group": "UNSEEN_CANDIDATE",
+    "expectedCorrections": [
+      {
+        "start": 18,
+        "end": 29,
+        "quote": "rigourreuse",
+        "acceptedReplacements": [
+          "rigoureuse"
+        ],
+        "category": "spelling"
+      }
+    ],
+    "expectedStyle": {
+      "policy": "optional"
+    },
+    "expectedTaskIds": []
+  },
+  {
+    "id": "UN-FR-C1-3",
+    "language": "fr",
+    "level": "C1",
+    "text": "Le chercheur a tiré une hypothèse avant de recueillir les données.",
+    "expected": [
+      "Le chercheur a formulé une hypothèse avant de recueillir les données."
+    ],
+    "clean": false,
+    "category": "vocabulary",
+    "group": "UNSEEN_CANDIDATE",
+    "expectedCorrections": [
+      {
+        "start": 15,
+        "end": 19,
+        "quote": "tiré",
+        "acceptedReplacements": [
+          "formulé"
+        ],
+        "category": "vocabulary"
+      }
+    ],
+    "expectedStyle": {
+      "policy": "optional"
+    },
+    "expectedTaskIds": []
+  },
+  {
+    "id": "UN-FR-C1-4",
+    "language": "fr",
+    "level": "C1",
+    "text": "Encore faut-il disposer de données fiables.",
+    "expected": [
+      "Encore faut-il disposer de données fiables."
+    ],
+    "clean": true,
+    "category": "clean",
+    "group": "UNSEEN_CANDIDATE",
+    "expectedCorrections": [],
+    "expectedStyle": {
+      "policy": "forbidden"
+    },
+    "expectedTaskIds": []
+  },
+  {
+    "id": "UN-FR-C1-5",
+    "language": "fr",
+    "level": "C1",
+    "text": "Il faut que chacun comprend les enjeux. Cette analyse est rigourreuse.",
+    "expected": [
+      "Il faut que chacun comprenne les enjeux. Cette analyse est rigoureuse."
+    ],
+    "clean": false,
+    "category": "mixed",
+    "group": "UNSEEN_CANDIDATE",
+    "expectedCorrections": [
+      {
+        "start": 19,
+        "end": 27,
+        "quote": "comprend",
+        "acceptedReplacements": [
+          "comprenne"
+        ],
+        "category": "grammar"
+      },
+      {
+        "start": 58,
+        "end": 69,
+        "quote": "rigourreuse",
+        "acceptedReplacements": [
+          "rigoureuse"
+        ],
+        "category": "spelling"
+      }
+    ],
+    "expectedStyle": {
+      "policy": "optional"
+    },
+    "expectedTaskIds": []
+  },
+  {
+    "id": "UN-FR-C1-6",
+    "language": "fr",
+    "level": "C1",
+    "text": "Cette approche est pertinente. Elle est pertinente car elle propose des solutions pertinentes.",
+    "expected": [
+      "Cette approche est pertinente. Elle est pertinente car elle propose des solutions pertinentes."
+    ],
+    "clean": true,
+    "category": "style",
+    "group": "UNSEEN_CANDIDATE",
+    "instructions": "Employez un registre soutenu et varié.",
+    "expectedCorrections": [],
+    "expectedStyle": {
+      "policy": "required"
+    },
+    "expectedTaskIds": []
+  },
+  {
+    "id": "UN-FR-C2-1",
+    "language": "fr",
+    "level": "C2",
+    "text": "Quoi qu’il fait, nous resterons prudents.",
+    "expected": [
+      "Quoi qu’il fasse, nous resterons prudents."
+    ],
+    "clean": false,
+    "category": "grammar",
+    "group": "UNSEEN_CANDIDATE",
+    "expectedCorrections": [
+      {
+        "start": 11,
+        "end": 15,
+        "quote": "fait",
+        "acceptedReplacements": [
+          "fasse"
+        ],
+        "category": "grammar"
+      }
+    ],
+    "expectedStyle": {
+      "policy": "optional"
+    },
+    "expectedTaskIds": []
+  },
+  {
+    "id": "UN-FR-C2-2",
+    "language": "fr",
+    "level": "C2",
+    "text": "Cette démarche est irréprochabble.",
+    "expected": [
+      "Cette démarche est irréprochable."
+    ],
+    "clean": false,
+    "category": "spelling",
+    "group": "UNSEEN_CANDIDATE",
+    "expectedCorrections": [
+      {
+        "start": 19,
+        "end": 33,
+        "quote": "irréprochabble",
+        "acceptedReplacements": [
+          "irréprochable"
+        ],
+        "category": "spelling"
+      }
+    ],
+    "expectedStyle": {
+      "policy": "optional"
+    },
+    "expectedTaskIds": []
+  },
+  {
+    "id": "UN-FR-C2-3",
+    "language": "fr",
+    "level": "C2",
+    "text": "Le comité a rendu hommage aux victimes et a commis une minute de silence.",
+    "expected": [
+      "Le comité a rendu hommage aux victimes et a observé une minute de silence."
+    ],
+    "clean": false,
+    "category": "vocabulary",
+    "group": "UNSEEN_CANDIDATE",
+    "expectedCorrections": [
+      {
+        "start": 44,
+        "end": 50,
+        "quote": "commis",
+        "acceptedReplacements": [
+          "observé"
+        ],
+        "category": "vocabulary"
+      }
+    ],
+    "expectedStyle": {
+      "policy": "optional"
+    },
+    "expectedTaskIds": []
+  },
+  {
+    "id": "UN-FR-C2-4",
+    "language": "fr",
+    "level": "C2",
+    "text": "Si convaincante soit-elle, cette hypothèse reste à vérifier.",
+    "expected": [
+      "Si convaincante soit-elle, cette hypothèse reste à vérifier."
+    ],
+    "clean": true,
+    "category": "clean",
+    "group": "UNSEEN_CANDIDATE",
+    "expectedCorrections": [],
+    "expectedStyle": {
+      "policy": "forbidden"
+    },
+    "expectedTaskIds": []
+  },
+  {
+    "id": "UN-FR-C2-5",
+    "language": "fr",
+    "level": "C2",
+    "text": "Quoi qu’il fait, nous resterons prudents. Cette démarche est irréprochabble.",
+    "expected": [
+      "Quoi qu’il fasse, nous resterons prudents. Cette démarche est irréprochable."
+    ],
+    "clean": false,
+    "category": "mixed",
+    "group": "UNSEEN_CANDIDATE",
+    "expectedCorrections": [
+      {
+        "start": 11,
+        "end": 15,
+        "quote": "fait",
+        "acceptedReplacements": [
+          "fasse"
+        ],
+        "category": "grammar"
+      },
+      {
+        "start": 61,
+        "end": 75,
+        "quote": "irréprochabble",
+        "acceptedReplacements": [
+          "irréprochable"
+        ],
+        "category": "spelling"
+      }
+    ],
+    "expectedStyle": {
+      "policy": "optional"
+    },
+    "expectedTaskIds": []
+  },
+  {
+    "id": "UN-FR-C2-6",
+    "language": "fr",
+    "level": "C2",
+    "text": "Cette analyse est solide. Elle est solide grâce à des arguments solides.",
+    "expected": [
+      "Cette analyse est solide. Elle est solide grâce à des arguments solides."
+    ],
+    "clean": true,
+    "category": "style",
+    "group": "UNSEEN_CANDIDATE",
+    "instructions": "Employez un registre soutenu et varié.",
+    "expectedCorrections": [],
+    "expectedStyle": {
+      "policy": "required"
+    },
+    "expectedTaskIds": []
+  }
+]

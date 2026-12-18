@@ -1,0 +1,1234 @@
+[
+  {
+    "id": "GA-EN-A1-GRAM",
+    "language": "en",
+    "level": "A1",
+    "text": "My aunt live near the station.",
+    "expected": [
+      "My aunt lives near the station."
+    ],
+    "clean": false,
+    "group": "FRESH",
+    "category": "grammar",
+    "expectedCorrections": [
+      {
+        "start": 8,
+        "end": 12,
+        "quote": "live",
+        "acceptedReplacements": [
+          "lives"
+        ],
+        "category": "grammar"
+      }
+    ],
+    "expectedStyle": {
+      "policy": "forbidden"
+    },
+    "expectedTaskIds": []
+  },
+  {
+    "id": "GA-EN-A1-LEX",
+    "language": "en",
+    "level": "A1",
+    "text": "I have a gren bag.",
+    "expected": [
+      "I have a green bag."
+    ],
+    "clean": false,
+    "group": "FRESH",
+    "category": "spelling",
+    "expectedCorrections": [
+      {
+        "start": 9,
+        "end": 13,
+        "quote": "gren",
+        "acceptedReplacements": [
+          "green"
+        ],
+        "category": "spelling"
+      }
+    ],
+    "expectedStyle": {
+      "policy": "forbidden"
+    },
+    "expectedTaskIds": []
+  },
+  {
+    "id": "GA-EN-A1-CLEAN",
+    "language": "en",
+    "level": "A1",
+    "text": "Our kitchen is small but bright.",
+    "expected": [
+      "Our kitchen is small but bright."
+    ],
+    "clean": true,
+    "group": "FRESH",
+    "category": "clean",
+    "expectedCorrections": [],
+    "expectedStyle": {
+      "policy": "forbidden"
+    },
+    "expectedTaskIds": []
+  },
+  {
+    "id": "GA-EN-A1-TASK",
+    "language": "en",
+    "level": "A1",
+    "text": "My room is quiet.",
+    "expected": [
+      "My room is quiet."
+    ],
+    "clean": true,
+    "group": "FRESH",
+    "category": "task",
+    "instructions": "Describe your pet.",
+    "criteria": [
+      {
+        "id": "pet",
+        "description": "Describe your pet."
+      }
+    ],
+    "expectedTaskIds": [
+      "pet"
+    ],
+    "expectedCorrections": [],
+    "expectedStyle": {
+      "policy": "forbidden"
+    }
+  },
+  {
+    "id": "GA-EN-A2-GRAM",
+    "language": "en",
+    "level": "A2",
+    "text": "We goed to the market yesterday.",
+    "expected": [
+      "We went to the market yesterday."
+    ],
+    "clean": false,
+    "group": "FRESH",
+    "category": "grammar",
+    "expectedCorrections": [
+      {
+        "start": 3,
+        "end": 7,
+        "quote": "goed",
+        "acceptedReplacements": [
+          "went"
+        ],
+        "category": "grammar"
+      }
+    ],
+    "expectedStyle": {
+      "policy": "forbidden"
+    },
+    "expectedTaskIds": []
+  },
+  {
+    "id": "GA-EN-A2-LEX",
+    "language": "en",
+    "level": "A2",
+    "text": "There are five chair in the room.",
+    "expected": [
+      "There are five chairs in the room."
+    ],
+    "clean": false,
+    "group": "FRESH",
+    "category": "spelling",
+    "expectedCorrections": [
+      {
+        "start": 15,
+        "end": 20,
+        "quote": "chair",
+        "acceptedReplacements": [
+          "chairs"
+        ],
+        "category": "grammar"
+      }
+    ],
+    "expectedStyle": {
+      "policy": "forbidden"
+    },
+    "expectedTaskIds": []
+  },
+  {
+    "id": "GA-EN-A2-CLEAN",
+    "language": "en",
+    "level": "A2",
+    "text": "I bought some bread before lunch.",
+    "expected": [
+      "I bought some bread before lunch."
+    ],
+    "clean": true,
+    "group": "FRESH",
+    "category": "clean",
+    "expectedCorrections": [],
+    "expectedStyle": {
+      "policy": "forbidden"
+    },
+    "expectedTaskIds": []
+  },
+  {
+    "id": "GA-EN-A2-MIXED",
+    "language": "en",
+    "level": "A2",
+    "text": "We goed to the market yesterday. There are five chair in the room.",
+    "expected": [
+      "We went to the market yesterday. There are five chairs in the room."
+    ],
+    "clean": false,
+    "group": "FRESH",
+    "category": "mixed",
+    "expectedCorrections": [
+      {
+        "start": 3,
+        "end": 7,
+        "quote": "goed",
+        "acceptedReplacements": [
+          "went"
+        ],
+        "category": "grammar"
+      },
+      {
+        "start": 48,
+        "end": 53,
+        "quote": "chair",
+        "acceptedReplacements": [
+          "chairs"
+        ],
+        "category": "grammar"
+      }
+    ],
+    "expectedStyle": {
+      "policy": "forbidden"
+    },
+    "expectedTaskIds": []
+  },
+  {
+    "id": "GA-EN-B1-GRAM",
+    "language": "en",
+    "level": "B1",
+    "text": "He avoided to answer the question.",
+    "expected": [
+      "He avoided answering the question."
+    ],
+    "clean": false,
+    "group": "FRESH",
+    "category": "grammar",
+    "expectedCorrections": [
+      {
+        "start": 11,
+        "end": 20,
+        "quote": "to answer",
+        "acceptedReplacements": [
+          "answering"
+        ],
+        "category": "grammar"
+      }
+    ],
+    "expectedStyle": {
+      "policy": "optional"
+    },
+    "expectedTaskIds": []
+  },
+  {
+    "id": "GA-EN-B1-LEX",
+    "language": "en",
+    "level": "B1",
+    "text": "The journey was very tiering.",
+    "expected": [
+      "The journey was very tiring."
+    ],
+    "clean": false,
+    "group": "FRESH",
+    "category": "spelling",
+    "expectedCorrections": [
+      {
+        "start": 21,
+        "end": 28,
+        "quote": "tiering",
+        "acceptedReplacements": [
+          "tiring"
+        ],
+        "category": "spelling"
+      }
+    ],
+    "expectedStyle": {
+      "policy": "optional"
+    },
+    "expectedTaskIds": []
+  },
+  {
+    "id": "GA-EN-B1-CLEAN",
+    "language": "en",
+    "level": "B1",
+    "text": "We decided to stay until Monday.",
+    "expected": [
+      "We decided to stay until Monday."
+    ],
+    "clean": true,
+    "group": "FRESH",
+    "category": "clean",
+    "expectedCorrections": [],
+    "expectedStyle": {
+      "policy": "forbidden"
+    },
+    "expectedTaskIds": []
+  },
+  {
+    "id": "GA-EN-B1-MIXED",
+    "language": "en",
+    "level": "B1",
+    "text": "He avoided to answer the question. The journey was very tiering.",
+    "expected": [
+      "He avoided answering the question. The journey was very tiring."
+    ],
+    "clean": false,
+    "group": "FRESH",
+    "category": "mixed",
+    "expectedCorrections": [
+      {
+        "start": 11,
+        "end": 20,
+        "quote": "to answer",
+        "acceptedReplacements": [
+          "answering"
+        ],
+        "category": "grammar"
+      },
+      {
+        "start": 56,
+        "end": 63,
+        "quote": "tiering",
+        "acceptedReplacements": [
+          "tiring"
+        ],
+        "category": "spelling"
+      }
+    ],
+    "expectedStyle": {
+      "policy": "optional"
+    },
+    "expectedTaskIds": []
+  },
+  {
+    "id": "GA-EN-B2-GRAM",
+    "language": "en",
+    "level": "B2",
+    "text": "The equipment are expensive.",
+    "expected": [
+      "The equipment is expensive."
+    ],
+    "clean": false,
+    "group": "FRESH",
+    "category": "grammar",
+    "expectedCorrections": [
+      {
+        "start": 14,
+        "end": 17,
+        "quote": "are",
+        "acceptedReplacements": [
+          "is"
+        ],
+        "category": "grammar"
+      }
+    ],
+    "expectedStyle": {
+      "policy": "optional"
+    },
+    "expectedTaskIds": []
+  },
+  {
+    "id": "GA-EN-B2-LEX",
+    "language": "en",
+    "level": "B2",
+    "text": "She gave me a useful advise.",
+    "expected": [
+      "She gave me some useful advice."
+    ],
+    "clean": false,
+    "group": "FRESH",
+    "category": "vocabulary",
+    "expectedCorrections": [
+      {
+        "start": 12,
+        "end": 27,
+        "quote": "a useful advise",
+        "acceptedReplacements": [
+          "some useful advice"
+        ],
+        "category": "vocabulary"
+      }
+    ],
+    "expectedStyle": {
+      "policy": "optional"
+    },
+    "expectedTaskIds": []
+  },
+  {
+    "id": "GA-EN-B2-CLEAN",
+    "language": "en",
+    "level": "B2",
+    "text": "The results depend on several factors.",
+    "expected": [
+      "The results depend on several factors."
+    ],
+    "clean": true,
+    "group": "FRESH",
+    "category": "clean",
+    "expectedCorrections": [],
+    "expectedStyle": {
+      "policy": "forbidden"
+    },
+    "expectedTaskIds": []
+  },
+  {
+    "id": "GA-EN-B2-MIXED",
+    "language": "en",
+    "level": "B2",
+    "text": "The equipment are expensive. She gave me a useful advise.",
+    "expected": [
+      "The equipment is expensive. She gave me some useful advice."
+    ],
+    "clean": false,
+    "group": "FRESH",
+    "category": "mixed",
+    "expectedCorrections": [
+      {
+        "start": 14,
+        "end": 17,
+        "quote": "are",
+        "acceptedReplacements": [
+          "is"
+        ],
+        "category": "grammar"
+      },
+      {
+        "start": 41,
+        "end": 56,
+        "quote": "a useful advise",
+        "acceptedReplacements": [
+          "some useful advice"
+        ],
+        "category": "vocabulary"
+      }
+    ],
+    "expectedStyle": {
+      "policy": "optional"
+    },
+    "expectedTaskIds": []
+  },
+  {
+    "id": "GA-EN-C1-GRAM",
+    "language": "en",
+    "level": "C1",
+    "text": "Rarely we encounter such resistance.",
+    "expected": [
+      "Rarely do we encounter such resistance."
+    ],
+    "clean": false,
+    "group": "FRESH",
+    "category": "sentence_structure",
+    "expectedCorrections": [
+      {
+        "start": 7,
+        "end": 19,
+        "quote": "we encounter",
+        "acceptedReplacements": [
+          "do we encounter"
+        ],
+        "category": "sentence_structure"
+      }
+    ],
+    "expectedStyle": {
+      "policy": "optional"
+    },
+    "expectedTaskIds": []
+  },
+  {
+    "id": "GA-EN-C1-LEX",
+    "language": "en",
+    "level": "C1",
+    "text": "The proposal is not feasable.",
+    "expected": [
+      "The proposal is not feasible."
+    ],
+    "clean": false,
+    "group": "FRESH",
+    "category": "spelling",
+    "expectedCorrections": [
+      {
+        "start": 20,
+        "end": 28,
+        "quote": "feasable",
+        "acceptedReplacements": [
+          "feasible"
+        ],
+        "category": "spelling"
+      }
+    ],
+    "expectedStyle": {
+      "policy": "optional"
+    },
+    "expectedTaskIds": []
+  },
+  {
+    "id": "GA-EN-C1-CLEAN",
+    "language": "en",
+    "level": "C1",
+    "text": "Only then did we understand the consequences.",
+    "expected": [
+      "Only then did we understand the consequences."
+    ],
+    "clean": true,
+    "group": "FRESH",
+    "category": "clean",
+    "expectedCorrections": [],
+    "expectedStyle": {
+      "policy": "forbidden"
+    },
+    "expectedTaskIds": []
+  },
+  {
+    "id": "GA-EN-C1-MIXED",
+    "language": "en",
+    "level": "C1",
+    "text": "Rarely we encounter such resistance. The proposal is not feasable.",
+    "expected": [
+      "Rarely do we encounter such resistance. The proposal is not feasible."
+    ],
+    "clean": false,
+    "group": "FRESH",
+    "category": "mixed",
+    "expectedCorrections": [
+      {
+        "start": 7,
+        "end": 19,
+        "quote": "we encounter",
+        "acceptedReplacements": [
+          "do we encounter"
+        ],
+        "category": "sentence_structure"
+      },
+      {
+        "start": 57,
+        "end": 65,
+        "quote": "feasable",
+        "acceptedReplacements": [
+          "feasible"
+        ],
+        "category": "spelling"
+      }
+    ],
+    "expectedStyle": {
+      "policy": "optional"
+    },
+    "expectedTaskIds": []
+  },
+  {
+    "id": "GA-EN-C2-GRAM",
+    "language": "en",
+    "level": "C2",
+    "text": "Had I known, I would have chose another route.",
+    "expected": [
+      "Had I known, I would have chosen another route."
+    ],
+    "clean": false,
+    "group": "FRESH",
+    "category": "grammar",
+    "expectedCorrections": [
+      {
+        "start": 26,
+        "end": 31,
+        "quote": "chose",
+        "acceptedReplacements": [
+          "chosen"
+        ],
+        "category": "grammar"
+      }
+    ],
+    "expectedStyle": {
+      "policy": "optional"
+    },
+    "expectedTaskIds": []
+  },
+  {
+    "id": "GA-EN-C2-LEX",
+    "language": "en",
+    "level": "C2",
+    "text": "The findings are independant of the initial assumptions.",
+    "expected": [
+      "The findings are independent of the initial assumptions."
+    ],
+    "clean": false,
+    "group": "FRESH",
+    "category": "spelling",
+    "expectedCorrections": [
+      {
+        "start": 17,
+        "end": 28,
+        "quote": "independant",
+        "acceptedReplacements": [
+          "independent"
+        ],
+        "category": "spelling"
+      }
+    ],
+    "expectedStyle": {
+      "policy": "optional"
+    },
+    "expectedTaskIds": []
+  },
+  {
+    "id": "GA-EN-C2-CLEAN",
+    "language": "en",
+    "level": "C2",
+    "text": "Were the evidence stronger, the conclusion might be different.",
+    "expected": [
+      "Were the evidence stronger, the conclusion might be different."
+    ],
+    "clean": true,
+    "group": "FRESH",
+    "category": "clean",
+    "expectedCorrections": [],
+    "expectedStyle": {
+      "policy": "forbidden"
+    },
+    "expectedTaskIds": []
+  },
+  {
+    "id": "GA-EN-C2-STYLE",
+    "language": "en",
+    "level": "C2",
+    "text": "The report is good. It is very good.",
+    "expected": [
+      "The report is good. It is very good."
+    ],
+    "clean": true,
+    "group": "FRESH",
+    "category": "style",
+    "instructions": "Use a varied formal style.",
+    "expectedCorrections": [],
+    "expectedStyle": {
+      "policy": "required"
+    },
+    "expectedTaskIds": []
+  },
+  {
+    "id": "GA-FR-A1-GRAM",
+    "language": "fr",
+    "level": "A1",
+    "text": "Ma sœur aiment le chocolat.",
+    "expected": [
+      "Ma sœur aime le chocolat."
+    ],
+    "clean": false,
+    "group": "FRESH",
+    "category": "grammar",
+    "expectedCorrections": [
+      {
+        "start": 8,
+        "end": 14,
+        "quote": "aiment",
+        "acceptedReplacements": [
+          "aime"
+        ],
+        "category": "grammar"
+      }
+    ],
+    "expectedStyle": {
+      "policy": "forbidden"
+    },
+    "expectedTaskIds": []
+  },
+  {
+    "id": "GA-FR-A1-LEX",
+    "language": "fr",
+    "level": "A1",
+    "text": "Je porte un mantau bleu.",
+    "expected": [
+      "Je porte un manteau bleu."
+    ],
+    "clean": false,
+    "group": "FRESH",
+    "category": "spelling",
+    "expectedCorrections": [
+      {
+        "start": 12,
+        "end": 18,
+        "quote": "mantau",
+        "acceptedReplacements": [
+          "manteau"
+        ],
+        "category": "spelling"
+      }
+    ],
+    "expectedStyle": {
+      "policy": "forbidden"
+    },
+    "expectedTaskIds": []
+  },
+  {
+    "id": "GA-FR-A1-CLEAN",
+    "language": "fr",
+    "level": "A1",
+    "text": "Le jardin est derrière la maison.",
+    "expected": [
+      "Le jardin est derrière la maison."
+    ],
+    "clean": true,
+    "group": "FRESH",
+    "category": "clean",
+    "expectedCorrections": [],
+    "expectedStyle": {
+      "policy": "forbidden"
+    },
+    "expectedTaskIds": []
+  },
+  {
+    "id": "GA-FR-A1-TASK",
+    "language": "fr",
+    "level": "A1",
+    "text": "Ma chambre est calme.",
+    "expected": [
+      "Ma chambre est calme."
+    ],
+    "clean": true,
+    "group": "FRESH",
+    "category": "task",
+    "instructions": "Décrivez votre animal de compagnie.",
+    "criteria": [
+      {
+        "id": "pet",
+        "description": "Décrivez votre animal de compagnie."
+      }
+    ],
+    "expectedTaskIds": [
+      "pet"
+    ],
+    "expectedCorrections": [],
+    "expectedStyle": {
+      "policy": "forbidden"
+    }
+  },
+  {
+    "id": "GA-FR-A2-GRAM",
+    "language": "fr",
+    "level": "A2",
+    "text": "Nous sommes arrivé à midi.",
+    "expected": [
+      "Nous sommes arrivés à midi.",
+      "Nous sommes arrivées à midi."
+    ],
+    "clean": false,
+    "group": "FRESH",
+    "category": "grammar",
+    "expectedCorrections": [
+      {
+        "start": 12,
+        "end": 18,
+        "quote": "arrivé",
+        "acceptedReplacements": [
+          "arrivés",
+          "arrivées"
+        ],
+        "category": "grammar"
+      }
+    ],
+    "expectedStyle": {
+      "policy": "forbidden"
+    },
+    "expectedTaskIds": []
+  },
+  {
+    "id": "GA-FR-A2-LEX",
+    "language": "fr",
+    "level": "A2",
+    "text": "Il y a quatre fenêtre dans la salle.",
+    "expected": [
+      "Il y a quatre fenêtres dans la salle."
+    ],
+    "clean": false,
+    "group": "FRESH",
+    "category": "spelling",
+    "expectedCorrections": [
+      {
+        "start": 14,
+        "end": 21,
+        "quote": "fenêtre",
+        "acceptedReplacements": [
+          "fenêtres"
+        ],
+        "category": "grammar"
+      }
+    ],
+    "expectedStyle": {
+      "policy": "forbidden"
+    },
+    "expectedTaskIds": []
+  },
+  {
+    "id": "GA-FR-A2-CLEAN",
+    "language": "fr",
+    "level": "A2",
+    "text": "Elle a préparé le dîner hier.",
+    "expected": [
+      "Elle a préparé le dîner hier."
+    ],
+    "clean": true,
+    "group": "FRESH",
+    "category": "clean",
+    "expectedCorrections": [],
+    "expectedStyle": {
+      "policy": "forbidden"
+    },
+    "expectedTaskIds": []
+  },
+  {
+    "id": "GA-FR-A2-MIXED",
+    "language": "fr",
+    "level": "A2",
+    "text": "Nous sommes arrivé à midi. Il y a quatre fenêtre dans la salle.",
+    "expected": [
+      "Nous sommes arrivés à midi. Il y a quatre fenêtres dans la salle.",
+      "Nous sommes arrivées à midi. Il y a quatre fenêtres dans la salle."
+    ],
+    "clean": false,
+    "group": "FRESH",
+    "category": "mixed",
+    "expectedCorrections": [
+      {
+        "start": 12,
+        "end": 18,
+        "quote": "arrivé",
+        "acceptedReplacements": [
+          "arrivés",
+          "arrivées"
+        ],
+        "category": "grammar"
+      },
+      {
+        "start": 41,
+        "end": 48,
+        "quote": "fenêtre",
+        "acceptedReplacements": [
+          "fenêtres"
+        ],
+        "category": "grammar"
+      }
+    ],
+    "expectedStyle": {
+      "policy": "forbidden"
+    },
+    "expectedTaskIds": []
+  },
+  {
+    "id": "GA-FR-B1-GRAM",
+    "language": "fr",
+    "level": "B1",
+    "text": "Il espère réussit son examen.",
+    "expected": [
+      "Il espère réussir son examen."
+    ],
+    "clean": false,
+    "group": "FRESH",
+    "category": "grammar",
+    "expectedCorrections": [
+      {
+        "start": 10,
+        "end": 17,
+        "quote": "réussit",
+        "acceptedReplacements": [
+          "réussir"
+        ],
+        "category": "grammar"
+      }
+    ],
+    "expectedStyle": {
+      "policy": "optional"
+    },
+    "expectedTaskIds": []
+  },
+  {
+    "id": "GA-FR-B1-LEX",
+    "language": "fr",
+    "level": "B1",
+    "text": "Cette expériance était utile.",
+    "expected": [
+      "Cette expérience était utile."
+    ],
+    "clean": false,
+    "group": "FRESH",
+    "category": "spelling",
+    "expectedCorrections": [
+      {
+        "start": 6,
+        "end": 16,
+        "quote": "expériance",
+        "acceptedReplacements": [
+          "expérience"
+        ],
+        "category": "spelling"
+      }
+    ],
+    "expectedStyle": {
+      "policy": "optional"
+    },
+    "expectedTaskIds": []
+  },
+  {
+    "id": "GA-FR-B1-CLEAN",
+    "language": "fr",
+    "level": "B1",
+    "text": "Nous avons choisi de partir tôt.",
+    "expected": [
+      "Nous avons choisi de partir tôt."
+    ],
+    "clean": true,
+    "group": "FRESH",
+    "category": "clean",
+    "expectedCorrections": [],
+    "expectedStyle": {
+      "policy": "forbidden"
+    },
+    "expectedTaskIds": []
+  },
+  {
+    "id": "GA-FR-B1-MIXED",
+    "language": "fr",
+    "level": "B1",
+    "text": "Il espère réussit son examen. Cette expériance était utile.",
+    "expected": [
+      "Il espère réussir son examen. Cette expérience était utile."
+    ],
+    "clean": false,
+    "group": "FRESH",
+    "category": "mixed",
+    "expectedCorrections": [
+      {
+        "start": 10,
+        "end": 17,
+        "quote": "réussit",
+        "acceptedReplacements": [
+          "réussir"
+        ],
+        "category": "grammar"
+      },
+      {
+        "start": 36,
+        "end": 46,
+        "quote": "expériance",
+        "acceptedReplacements": [
+          "expérience"
+        ],
+        "category": "spelling"
+      }
+    ],
+    "expectedStyle": {
+      "policy": "optional"
+    },
+    "expectedTaskIds": []
+  },
+  {
+    "id": "GA-FR-B2-GRAM",
+    "language": "fr",
+    "level": "B2",
+    "text": "Les lettres que tu as écrit sont longues.",
+    "expected": [
+      "Les lettres que tu as écrites sont longues."
+    ],
+    "clean": false,
+    "group": "FRESH",
+    "category": "grammar",
+    "expectedCorrections": [
+      {
+        "start": 22,
+        "end": 27,
+        "quote": "écrit",
+        "acceptedReplacements": [
+          "écrites"
+        ],
+        "category": "grammar"
+      }
+    ],
+    "expectedStyle": {
+      "policy": "optional"
+    },
+    "expectedTaskIds": []
+  },
+  {
+    "id": "GA-FR-B2-LEX",
+    "language": "fr",
+    "level": "B2",
+    "text": "Cette solution est plus éfficace.",
+    "expected": [
+      "Cette solution est plus efficace."
+    ],
+    "clean": false,
+    "group": "FRESH",
+    "category": "spelling",
+    "expectedCorrections": [
+      {
+        "start": 24,
+        "end": 32,
+        "quote": "éfficace",
+        "acceptedReplacements": [
+          "efficace"
+        ],
+        "category": "spelling"
+      }
+    ],
+    "expectedStyle": {
+      "policy": "optional"
+    },
+    "expectedTaskIds": []
+  },
+  {
+    "id": "GA-FR-B2-CLEAN",
+    "language": "fr",
+    "level": "B2",
+    "text": "Les documents ont été envoyés hier.",
+    "expected": [
+      "Les documents ont été envoyés hier."
+    ],
+    "clean": true,
+    "group": "FRESH",
+    "category": "clean",
+    "expectedCorrections": [],
+    "expectedStyle": {
+      "policy": "forbidden"
+    },
+    "expectedTaskIds": []
+  },
+  {
+    "id": "GA-FR-B2-MIXED",
+    "language": "fr",
+    "level": "B2",
+    "text": "Les lettres que tu as écrit sont longues. Cette solution est plus éfficace.",
+    "expected": [
+      "Les lettres que tu as écrites sont longues. Cette solution est plus efficace."
+    ],
+    "clean": false,
+    "group": "FRESH",
+    "category": "mixed",
+    "expectedCorrections": [
+      {
+        "start": 22,
+        "end": 27,
+        "quote": "écrit",
+        "acceptedReplacements": [
+          "écrites"
+        ],
+        "category": "grammar"
+      },
+      {
+        "start": 66,
+        "end": 74,
+        "quote": "éfficace",
+        "acceptedReplacements": [
+          "efficace"
+        ],
+        "category": "spelling"
+      }
+    ],
+    "expectedStyle": {
+      "policy": "optional"
+    },
+    "expectedTaskIds": []
+  },
+  {
+    "id": "GA-FR-C1-GRAM",
+    "language": "fr",
+    "level": "C1",
+    "text": "Pourvu que vous êtes disponibles, nous partirons demain.",
+    "expected": [
+      "Pourvu que vous soyez disponibles, nous partirons demain."
+    ],
+    "clean": false,
+    "group": "FRESH",
+    "category": "grammar",
+    "expectedCorrections": [
+      {
+        "start": 16,
+        "end": 20,
+        "quote": "êtes",
+        "acceptedReplacements": [
+          "soyez"
+        ],
+        "category": "grammar"
+      }
+    ],
+    "expectedStyle": {
+      "policy": "optional"
+    },
+    "expectedTaskIds": []
+  },
+  {
+    "id": "GA-FR-C1-LEX",
+    "language": "fr",
+    "level": "C1",
+    "text": "Les chercheurs ont examiné cette hypothése.",
+    "expected": [
+      "Les chercheurs ont examiné cette hypothèse."
+    ],
+    "clean": false,
+    "group": "FRESH",
+    "category": "spelling",
+    "expectedCorrections": [
+      {
+        "start": 33,
+        "end": 42,
+        "quote": "hypothése",
+        "acceptedReplacements": [
+          "hypothèse"
+        ],
+        "category": "spelling"
+      }
+    ],
+    "expectedStyle": {
+      "policy": "optional"
+    },
+    "expectedTaskIds": []
+  },
+  {
+    "id": "GA-FR-C1-CLEAN",
+    "language": "fr",
+    "level": "C1",
+    "text": "Quoi qu’elle décide, nous respecterons son choix.",
+    "expected": [
+      "Quoi qu’elle décide, nous respecterons son choix."
+    ],
+    "clean": true,
+    "group": "FRESH",
+    "category": "clean",
+    "expectedCorrections": [],
+    "expectedStyle": {
+      "policy": "forbidden"
+    },
+    "expectedTaskIds": []
+  },
+  {
+    "id": "GA-FR-C1-MIXED",
+    "language": "fr",
+    "level": "C1",
+    "text": "Pourvu que vous êtes disponibles, nous partirons demain. Les chercheurs ont examiné cette hypothése.",
+    "expected": [
+      "Pourvu que vous soyez disponibles, nous partirons demain. Les chercheurs ont examiné cette hypothèse."
+    ],
+    "clean": false,
+    "group": "FRESH",
+    "category": "mixed",
+    "expectedCorrections": [
+      {
+        "start": 16,
+        "end": 20,
+        "quote": "êtes",
+        "acceptedReplacements": [
+          "soyez"
+        ],
+        "category": "grammar"
+      },
+      {
+        "start": 90,
+        "end": 99,
+        "quote": "hypothése",
+        "acceptedReplacements": [
+          "hypothèse"
+        ],
+        "category": "spelling"
+      }
+    ],
+    "expectedStyle": {
+      "policy": "optional"
+    },
+    "expectedTaskIds": []
+  },
+  {
+    "id": "GA-FR-C2-GRAM",
+    "language": "fr",
+    "level": "C2",
+    "text": "Encore faudrait-il que cette mesure est applicable.",
+    "expected": [
+      "Encore faudrait-il que cette mesure soit applicable."
+    ],
+    "clean": false,
+    "group": "FRESH",
+    "category": "grammar",
+    "expectedCorrections": [
+      {
+        "start": 36,
+        "end": 39,
+        "quote": "est",
+        "acceptedReplacements": [
+          "soit"
+        ],
+        "category": "grammar"
+      }
+    ],
+    "expectedStyle": {
+      "policy": "optional"
+    },
+    "expectedTaskIds": []
+  },
+  {
+    "id": "GA-FR-C2-LEX",
+    "language": "fr",
+    "level": "C2",
+    "text": "Cette interprétation demeure vraissemblable.",
+    "expected": [
+      "Cette interprétation demeure vraisemblable."
+    ],
+    "clean": false,
+    "group": "FRESH",
+    "category": "spelling",
+    "expectedCorrections": [
+      {
+        "start": 29,
+        "end": 43,
+        "quote": "vraissemblable",
+        "acceptedReplacements": [
+          "vraisemblable"
+        ],
+        "category": "spelling"
+      }
+    ],
+    "expectedStyle": {
+      "policy": "optional"
+    },
+    "expectedTaskIds": []
+  },
+  {
+    "id": "GA-FR-C2-CLEAN",
+    "language": "fr",
+    "level": "C2",
+    "text": "Les objections soulevées mériteraient un examen approfondi.",
+    "expected": [
+      "Les objections soulevées mériteraient un examen approfondi."
+    ],
+    "clean": true,
+    "group": "FRESH",
+    "category": "clean",
+    "expectedCorrections": [],
+    "expectedStyle": {
+      "policy": "forbidden"
+    },
+    "expectedTaskIds": []
+  },
+  {
+    "id": "GA-FR-C2-STYLE",
+    "language": "fr",
+    "level": "C2",
+    "text": "Le rapport est bon. Il est très bon.",
+    "expected": [
+      "Le rapport est bon. Il est très bon."
+    ],
+    "clean": true,
+    "group": "FRESH",
+    "category": "style",
+    "instructions": "Employez un style formel et varié.",
+    "expectedCorrections": [],
+    "expectedStyle": {
+      "policy": "required"
+    },
+    "expectedTaskIds": []
+  }
+]

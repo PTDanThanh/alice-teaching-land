@@ -1,39 +1,15 @@
-# Quản lý và phân phối tài liệu
+# Tài liệu dự án
 
-## Luồng quản trị
+Các tài liệu trong `docs/` đã được gom theo chủ đề để giảm số lượng file. Nội dung từng nguồn được đặt trong mục riêng, giữ lại tên file gốc để dễ tra cứu; các báo cáo lịch sử có thể mô tả trạng thái khác nhau theo thời điểm.
 
-Hai giao diện `/admin/materials` và `/admin/pages/materials` cùng dùng
-`components/admin/materials.tsx`. Tab Tài liệu trong trang quản lý trang chủ cũng
-dùng giao diện này; không dùng `initialDocuments` hoặc dữ liệu giả làm nguồn lưu
-trữ.
+## Danh mục
 
-Khi quản trị viên tải file lên, ứng dụng tạo phiên upload qua API, tải file lên
-Cloudflare R2 trong vùng staging, xác nhận upload, rồi chờ quét bảo mật và chuyển
-file sạch sang vùng verified. Chỉ sau đó API tạo/cập nhật metadata trong MongoDB
-Atlas và gắn object key verified vào tài liệu.
+- [Reading: từ vựng và phân tích bài đọc](./reading-dictionary.md) — luồng Reading, từ điển, phân tích tự động và tích hợp V4/V5.
+- [AI Knowledge Base và Knowledge-first retrieval](./knowledge-base.md) — nền tảng AI, nhập kho tri thức, diagnostics và các giai đoạn KF.
+- [Writing AI: kiến trúc, luồng và triển khai](./writing-ai.md) — kiến trúc UWI/WIA, audit, triển khai và vận hành Writing.
+- [Quản lý học liệu và Flashcard](./learning-materials.md) — quản lý tài liệu, Flashcard và tích hợp MongoDB.
+- [Đăng ký, đăng nhập và xác thực](./auth-and-registration.md) — auth flow và lỗi đăng ký.
+- [Speaking: thu âm và chấm điểm](./speaking.md) — giao diện lượt thi và triển khai Speaking.
+- [Analytics và Activity](./analytics-and-activities.md) — quản trị Activity và tracking thời gian hoạt động.
 
-Định dạng hiện được hỗ trợ: PDF, DOC/DOCX và PPT/PPTX; giới hạn 20 MB.
-
-## Cấu hình và worker
-
-Ứng dụng cần `MONGODB_URI`, `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`,
-`R2_SECRET_ACCESS_KEY` và `R2_BUCKET_NAME` trong cấu hình môi trường. Không commit
-các giá trị bí mật.
-
-Worker quét và xử lý file phải được cấu hình, khởi chạy riêng theo hướng dẫn
-triển khai của môi trường. Giao diện quản trị chỉ coi file là sẵn sàng khi API
-trạng thái trả về object key verified.
-
-## Hiển thị và tải file
-
-- `GET /api/materials` chỉ trả tài liệu có trạng thái `published` từ MongoDB.
-- MongoDB lưu metadata và object key R2; không lưu presigned URL hết hạn.
-- `/api/materials/{id}/file` chỉ cấp quyền cho tài liệu đã xuất bản và object key
-  `verified` (đồng thời hỗ trợ key `original` của dữ liệu cũ).
-- Mặc định endpoint trả file inline để xem trước. Thêm `?download=1` để trình
-  duyệt nhận file dưới dạng tải xuống.
-- Trang `/materials/{id}` cung cấp nút Tải tài liệu; nội dung được lấy từ R2 qua
-  presigned URL có thời hạn, không dùng URL giả hoặc truy cập bucket công khai.
-
-Không tự động migrate các mục mẫu cũ. Tài liệu mới được tạo và quản lý qua giao
-diện quản trị, với dữ liệu metadata trong MongoDB và file thực tế trong R2.
+Mỗi tài liệu tổng hợp có mục lục liên kết tới tài liệu nguồn tương ứng.

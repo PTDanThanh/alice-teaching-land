@@ -1,6 +1,7 @@
 
 import "server-only";
 
+import { writingResponseSchema, parseWritingJSON } from "./writing-json";
 import { readConfig } from "./config";
 
 import {
@@ -164,6 +165,10 @@ function getValidationReason(
       "INVALID_WRITING_VERIFICATION_ENVELOPE",
   };
 
+  if (/^LFA_EXPLANATION_REPAIR_[A-Z_]+$/.test(error.message)) {
+    return error.message;
+  }
+
   if (
     Object.prototype.hasOwnProperty.call(
       writingReasons,
@@ -205,7 +210,8 @@ export function createAIProvider(
     url: string,
     headers: Record<string, string>,
     body: unknown,
-    timeoutMs: number
+    timeoutMs: number,
+    diagnostic?: Record<string, unknown>
   ): Promise<T> {
 
     try {
@@ -237,6 +243,15 @@ export function createAIProvider(
           res.headers.get("retry-after")
         );
 
+        if (res.status === 429 && diagnostic) {
+          const quota: Record<string, unknown> = { httpStatus: 429, source: "provider", retryAfterMs: delay };
+          for (const name of ["limit-requests", "limit-tokens", "remaining-requests", "remaining-tokens", "reset-requests", "reset-tokens"]) {
+            const value = res.headers.get(`x-ratelimit-${name}`);
+            if (value && /^(?:\d+|(?:\d+(?:\.\d+)?(?:ms|s|m|h|d))+)$/.test(value) && value.length <= 64) quota[name] = value;
+          }
+          quota.limitType = quota["remaining-tokens"] === "0" && quota["remaining-requests"] !== "0" ? "tokens_exhausted" : quota["remaining-requests"] === "0" && quota["remaining-tokens"] !== "0" ? "requests_exhausted" : "unknown";
+          diagnostic.quota = quota;
+        }
         void res.body?.cancel().catch(() => { });
 
         throw new AIError(
@@ -286,7 +301,8 @@ export function createAIProvider(
     config: ProviderConfig,
     r: AIRequest,
     json: boolean,
-    diagnostic: Record<string, unknown>
+    diagnostic: Record<string, unknown>,
+    writingStructured = false
   ) {
 
     let content: unknown;
@@ -357,7 +373,7 @@ export function createAIProvider(
               : {}),
           },
 
-          r.timeoutMs
+          r.timeoutMs, diagnostic
         );
 
       const choice = response?.choices?.[0];
@@ -432,11 +448,13 @@ export function createAIProvider(
             ],
 
             generationConfig: {
+              ...(r.inference?.temperature !== undefined ? { temperature: r.inference.temperature } : {}),
 
               ...(json
                 ? {
                   responseMimeType:
                     "application/json",
+                  ...(writingStructured ? { responseSchema: writingResponseSchema(!!r.data && typeof r.data === "object" && Object.hasOwn(r.data, "draft")) } : {}),
                 }
                 : {}),
 
@@ -445,7 +463,7 @@ export function createAIProvider(
             },
           },
 
-          r.timeoutMs
+          r.timeoutMs, diagnostic
         );
       const candidate = response?.candidates?.[0];
       diagnostic.finishReason = safeFinishReason(candidate?.finishReason);
@@ -544,6 +562,11 @@ export function createAIProvider(
 
     // Phân tích JSON do AI trả về.
     try {
+      if (writingStructured && id === "gemini") {
+        const parsed = parseWritingJSON(content);
+        diagnostic.jsonParseMode = parsed.mode;
+        return { raw: parsed.raw, usage: tokens };
+      }
 
       return {
         raw: JSON.parse(content) as unknown,
@@ -575,7 +598,8 @@ export function createAIProvider(
 
     json = true,
 
-    env = process.env
+    env = process.env,
+    onDiagnostic?: (event: Record<string, unknown>) => void
 
   ): Promise<AIResult<T>> {
 
@@ -639,7 +663,12 @@ export function createAIProvider(
         }
 
         const startedAt = Date.now();
-        const diagnostic: Record<string, unknown> = { maxOutputTokens: cfg.maxTokens };
+        const maxTokens = cfg.providerMaxTokens[p.id] ?? cfg.maxTokens;
+        const diagnostic: Record<string, unknown> = { maxOutputTokens: maxTokens, systemChars: system.length, dataChars: JSON.stringify(data)?.length ?? 0 };
+        const report = (code: string, usage?: TokenUsage | null) => {
+          if (task !== "writing-assessment") return;
+          try { onDiagnostic?.({stage: "provider-attempt", provider: p.id, model: p.model, code, attempt: attempt + 1, ...diagnostic, usage: usage ?? diagnostic.usage ?? null}); } catch { /* observational only */ }
+        };
         try {
           const result = await generate(
 
@@ -656,12 +685,13 @@ export function createAIProvider(
               ),
 
               maxTokens:
-                cfg.maxTokens,
+                maxTokens,
               inference: cfg.inference[p.id]
             },
 
             json,
-            diagnostic
+            diagnostic,
+            task === "writing-assessment" && p.id === "gemini" && env.AI_WRITING_ASSESSMENT_GEMINI_STRUCTURED_OUTPUT === "true"
           );
 
           // ---------------------------------------------------
@@ -688,9 +718,7 @@ export function createAIProvider(
 
             // [STAB-002D] Inference diagnostics.
             temperature:
-              p.id === "groq"
-                ? cfg.inference[p.id]?.temperature ?? null
-                : null,
+              cfg.inference[p.id]?.temperature ?? null,
 
             reasoningEffort:
               p.id === "groq" &&
@@ -707,6 +735,7 @@ export function createAIProvider(
             totalTokens:
               result.usage?.totalTokens ?? null,
           });
+          report("ok", result.usage);
           return {
 
             value,
@@ -743,6 +772,7 @@ export function createAIProvider(
                 "AI_SCHEMA_INVALID"
               );
 
+          report(e.code);
           limited ||= e.code === "AI_HTTP_429";
           if (!e.retryable) terminalProviderErrorCode = e.code;
           if (e.code === "AI_HTTP_429" && e.retryAfterMs !== null) {
@@ -779,6 +809,7 @@ export function createAIProvider(
 
           if (
             !e.retryable ||
+            (task === "writing-assessment" && p.id === "gemini" && e.code === "AI_HTTP_503" && env.AI_WRITING_ASSESSMENT_SKIP_503_RETRY === "true") ||
             attempt === cfg.maxRetries
           ) {
             break;
@@ -857,7 +888,8 @@ export function createAIProvider(
 
       validate: (raw: unknown) => T,
 
-      env = process.env
+      env = process.env,
+      onDiagnostic?: (event: Record<string, unknown>) => void
     ) {
 
       return generateWithFallback(
@@ -872,7 +904,7 @@ export function createAIProvider(
 
         true,
 
-        env
+        env, onDiagnostic
       );
     },
 
