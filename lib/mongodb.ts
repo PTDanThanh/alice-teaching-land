@@ -40,7 +40,7 @@ export default async function connectToDatabase(): Promise<Mongoose> {
       try {
         await db.collection('users').dropIndex('googleId_1');
       } catch {
-        // Ignore: the old nullable unique index may not exist; the new partial index will enforce the correct behavior.
+        // Bỏ qua: chỉ mục unique nullable cũ có thể không tồn tại; chỉ mục partial mới sẽ đảm bảo hành vi chính xác.
       }
     }
 

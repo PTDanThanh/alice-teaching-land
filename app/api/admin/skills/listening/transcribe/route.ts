@@ -6,8 +6,8 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
 
-// In-memory semaphore is only for one persistent Node.js process.
-// Deploy this endpoint on a single trusted self-hosted instance, not serverless.
+// Semaphore trong bộ nhớ chỉ áp dụng cho một tiến trình Node.js chạy liên tục.
+// Triển khai endpoint này trên một instance tự lưu trữ đáng tin cậy, không dùng serverless.
 let busy = false;
 
 function isRecord(value: unknown): value is Record<string, unknown> {

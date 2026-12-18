@@ -10,6 +10,7 @@ type WritingRule = {
     kind: "writing_rule";
     language: "en" | "fr";
     category: string;
+    errorCode?: string;
     version: number;
     approvedAt: Date;
     data: {
@@ -64,6 +65,7 @@ export async function indexWritingRule(id: string) {
     const text = [
         rule.language,
         rule.category,
+        rule.errorCode ?? "",
         rule.data.title,
         rule.data.ruleVi,
         ...rule.data.examples.flatMap(({ incorrect, corrected }) => [

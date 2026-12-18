@@ -6,6 +6,7 @@ import {
   WRITING_FEEDBACK_KINDS,
   WRITING_FEEDBACK_SEVERITIES,
   WRITING_FEEDBACK_STATUSES,
+  WRITING_VERIFICATION_STATUSES,
   WRITING_INSTRUCTIONS_CRITERION,
   WRITING_LANGUAGES,
   WRITING_LEVELS,
@@ -65,6 +66,8 @@ export const writingFeedbackSchema = new Schema({
   status: { type: String, required: true, enum: WRITING_FEEDBACK_STATUSES, default: "open" },
   explanationVi: { type: String, required: true, trim: true, maxlength: 1500 },
   category: { type: String, enum: WRITING_ERROR_CATEGORIES },
+  verificationStatus: { type: String, enum: WRITING_VERIFICATION_STATUSES },
+  errorCode: { type: String, maxlength: 80 },
   severity: { type: String, enum: WRITING_FEEDBACK_SEVERITIES },
   criterionId: { type: String, trim: true, maxlength: 80 },
   suggestionVi: { type: String, trim: true, maxlength: 1000 },
@@ -85,6 +88,7 @@ writingFeedbackSchema.pre("validate", function () {
       if (this.criterionId || this.suggestionVi) this.invalidate("kind", "Dữ liệu nhóm phản hồi không khớp.");
       break;
     case "prompt_requirement":
+      if (this.verificationStatus) this.invalidate("verificationStatus", "Trạng thái kiểm chứng chỉ áp dụng cho lỗi ngôn ngữ.");
       if (!this.criterionId) this.invalidate("criterionId", "Thiếu ID tiêu chí.");
       if (!this.severity) this.invalidate("severity", "Thiếu mức độ yêu cầu.");
       if (!this.suggestionVi) this.invalidate("suggestionVi", "Thiếu gợi ý bổ sung.");
@@ -93,6 +97,7 @@ writingFeedbackSchema.pre("validate", function () {
       }
       break;
     case "style_suggestion":
+      if (this.verificationStatus) this.invalidate("verificationStatus", "Trạng thái kiểm chứng chỉ áp dụng cho lỗi ngôn ngữ.");
       if (!this.suggestionVi) this.invalidate("suggestionVi", "Thiếu gợi ý phong cách.");
       if (this.category || this.criterionId || this.severity) {
         this.invalidate("kind", "Dữ liệu gợi ý phong cách không hợp lệ.");

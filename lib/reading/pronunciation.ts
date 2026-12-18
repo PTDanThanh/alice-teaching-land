@@ -163,7 +163,7 @@ export function selectPronunciationVoice(
     });
 
     // Priority 1:
-    // Local voice with the requested locale.
+    // Giọng đọc cục bộ có locale được yêu cầu.
     const exactVoice = languageVoices.find(
         voice =>
             voice.lang
@@ -176,7 +176,7 @@ export function selectPronunciationVoice(
     }
 
     // Priority 2:
-    // Default local voice for the same language.
+    // Giọng đọc cục bộ mặc định cho cùng ngôn ngữ.
     const defaultVoice = languageVoices.find(
         voice => voice.default,
     );
@@ -186,7 +186,7 @@ export function selectPronunciationVoice(
     }
 
     // Priority 3:
-    // Any available local voice for that language.
+    // Bất kỳ giọng đọc cục bộ nào hiện có cho ngôn ngữ đó.
     return languageVoices[0];
 }
 

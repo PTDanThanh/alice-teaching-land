@@ -166,3 +166,21 @@ body {
     animation: none;
   }
 }
+/* Writing assessment highlights */
+.writing-feedback-highlight {
+  border-radius: 0.2rem;
+  text-decoration-line: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 2px;
+}
+
+.writing-feedback-highlight--verified {
+  background: rgb(254 202 202 / 0.72);
+  text-decoration-color: rgb(220 38 38);
+}
+
+.writing-feedback-highlight--unverified {
+  background: rgb(253 230 138 / 0.72);
+  text-decoration-color: rgb(180 83 9);
+  text-decoration-style: dashed;
+}

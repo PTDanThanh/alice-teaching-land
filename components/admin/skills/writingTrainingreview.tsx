@@ -2,8 +2,8 @@
 
 import { useState } from "react";
 import { writingRequest } from "@/lib/writing/client-api";
-import { importedRuleId, type ImportedTopic } from "@/lib/writing/import-types";
-import type { WritingRuleView } from "@/lib/writing/rule-types";
+import { importedRuleId, type ImportedTopic } from "@/lib/writing/types";
+import type { WritingRuleView } from "@/lib/writing/types";
 
 const categoryLabels = {
   spelling: "Chính tả", grammar: "Ngữ pháp", sentence_structure: "Cấu trúc câu",
@@ -49,7 +49,7 @@ export function WritingTrainingReview({ topicId, training, approved }: { topicId
       {notes.map((note) => {
         const status = messages[note.index];
         const approvedRule = approved.find(({ id }) => id === importedRuleId(training.language, topicId, note.index));
-        const selectable = note.kind !== "strength" && !status?.approved && !approvedRule;
+        const selectable = note.kind !== "strength" && note.category !== "expression" && Boolean(note.corrected) && !status?.approved && !approvedRule;
         return <div key={note.index} className="space-y-2 rounded-lg border border-slate-200 p-3">
           <div className="flex gap-2 text-sm font-medium">
             {selectable && <input type="checkbox" checked={selected.includes(note.index)}

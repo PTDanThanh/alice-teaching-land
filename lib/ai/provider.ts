@@ -30,6 +30,8 @@ type ProviderConfig = {
 // [MỚI] Cấu trúc response từ Groq.
 type GroqResponse = {
   choices?: Array<{
+    finish_reason?: string | null;
+
     message?: {
       content?: string;
     };
@@ -51,6 +53,8 @@ type GeminiPart = {
 // [MỚI] Cấu trúc response từ Gemini.
 type GeminiResponse = {
   candidates?: Array<{
+    finishReason?: string;
+
     content?: {
       parts?: GeminiPart[];
     };
@@ -66,6 +70,15 @@ type GeminiResponse = {
 // =============================================================
 // 2. WAIT HELPER
 // =============================================================
+
+function safeFinishReason(value: unknown) {
+  return typeof value === "string" && /^(stop|length|content_filter|tool_calls|STOP|MAX_TOKENS|SAFETY|RECITATION|OTHER|FINISH_REASON_UNSPECIFIED)$/.test(value) ? value : null;
+}
+
+function jsonParseOffset(error: unknown) {
+  const match = error instanceof SyntaxError ? /\bposition (\d+)\b/.exec(error.message) : null;
+  return match ? Number(match[1]) : null;
+}
 
 const wait = (ms: number) =>
   new Promise<void>(resolve => setTimeout(resolve, ms));
@@ -137,11 +150,27 @@ function usage(
 // [MỚI] Chỉ ghi những mã lỗi validation đã biết.
 // Không ghi API key, prompt hoặc nội dung bài đọc.
 function getValidationReason(
-  error: unknown
+  error: unknown,
 ): string | undefined {
-
   if (!(error instanceof Error)) {
     return undefined;
+  }
+
+  const writingReasons: Record<string, string> = {
+    "Invalid Writing detection envelope":
+      "INVALID_WRITING_DETECTION_ENVELOPE",
+
+    "Invalid Writing verification envelope":
+      "INVALID_WRITING_VERIFICATION_ENVELOPE",
+  };
+
+  if (
+    Object.prototype.hasOwnProperty.call(
+      writingReasons,
+      error.message,
+    )
+  ) {
+    return writingReasons[error.message];
   }
 
   const allowedPattern =
@@ -199,7 +228,7 @@ export function createAIProvider(
       });
 
       // -------------------------------------------------------
-      // HTTP ERROR HANDLING
+      // XỬ LÝ LỖI HTTP
       // -------------------------------------------------------
 
       if (!res.ok) {
@@ -221,7 +250,7 @@ export function createAIProvider(
       }
 
       // -------------------------------------------------------
-      // JSON RESPONSE
+      // PHẢN HỒI JSON
       // -------------------------------------------------------
 
       try {
@@ -256,7 +285,8 @@ export function createAIProvider(
   async function generate(
     config: ProviderConfig,
     r: AIRequest,
-    json: boolean
+    json: boolean,
+    diagnostic: Record<string, unknown>
   ) {
 
     let content: unknown;
@@ -307,13 +337,21 @@ export function createAIProvider(
               }
               : {}),
 
-            max_completion_tokens:
-              r.maxTokens,
+            max_completion_tokens: r.maxTokens,
 
-            // Cấu hình dành cho GPT-OSS.
+            // [STAB-002C] Optional temperature.
+            ...(r.inference?.temperature !== undefined
+              ? {
+                temperature: r.inference.temperature,
+              }
+              : {}),
+
+            // [STAB-002C] Configurable GPT-OSS reasoning.
             ...(model.startsWith("openai/gpt-oss-")
               ? {
-                reasoning_effort: "low",
+                reasoning_effort:
+                  r.inference?.reasoningEffort ?? "low",
+
                 include_reasoning: false,
               }
               : {}),
@@ -322,8 +360,25 @@ export function createAIProvider(
           r.timeoutMs
         );
 
-      content =
-        response?.choices?.[0]?.message?.content;
+      const choice = response?.choices?.[0];
+      diagnostic.finishReason = safeFinishReason(choice?.finish_reason);
+      diagnostic.responseChars = typeof choice?.message?.content === "string" ? choice.message.content.length : null;
+
+      if (choice?.finish_reason === "length") {
+        throw new AIError(
+          "AI_OUTPUT_TRUNCATED",
+          false,
+        );
+      }
+
+      if (choice?.finish_reason === "content_filter") {
+        throw new AIError(
+          "AI_CONTENT_BLOCKED",
+          false,
+        );
+      }
+
+      content = choice?.message?.content;
 
       tokens = usage(
 
@@ -392,9 +447,30 @@ export function createAIProvider(
 
           r.timeoutMs
         );
+      const candidate = response?.candidates?.[0];
+      diagnostic.finishReason = safeFinishReason(candidate?.finishReason);
+      diagnostic.responseChars = Array.isArray(candidate?.content?.parts)
+        ? candidate.content.parts.reduce((sum, part) => sum + (!part?.thought && typeof part?.text === "string" ? part.text.length : 0), 0)
+        : null;
 
-      const parts =
-        response?.candidates?.[0]?.content?.parts;
+      if (candidate?.finishReason === "MAX_TOKENS") {
+        throw new AIError(
+          "AI_OUTPUT_TRUNCATED",
+          false,
+        );
+      }
+
+      if (
+        candidate?.finishReason === "SAFETY" ||
+        candidate?.finishReason === "RECITATION"
+      ) {
+        throw new AIError(
+          "AI_CONTENT_BLOCKED",
+          false,
+        );
+      }
+
+      const parts = candidate?.content?.parts;
 
       if (!Array.isArray(parts)) {
 
@@ -444,6 +520,8 @@ export function createAIProvider(
     // 8.4. RESPONSE VALIDATION
     // =========================================================
 
+    diagnostic.responseChars = typeof content === "string" ? content.length : null;
+    diagnostic.usage = tokens;
     if (
       typeof content !== "string" ||
       !content.trim() ||
@@ -473,7 +551,8 @@ export function createAIProvider(
         usage: tokens,
       };
 
-    } catch {
+    } catch (error) {
+      diagnostic.parseOffset = jsonParseOffset(error);
 
       throw new AIError(
         "AI_INVALID_JSON"
@@ -511,6 +590,7 @@ export function createAIProvider(
 
     let limited = false;
     let retryAfterMs: number | null = null;
+    let terminalProviderErrorCode: string | null = null;
 
     // ---------------------------------------------------------
     // 9.1. PROVIDER LOOP
@@ -558,8 +638,9 @@ export function createAIProvider(
           break;
         }
 
+        const startedAt = Date.now();
+        const diagnostic: Record<string, unknown> = { maxOutputTokens: cfg.maxTokens };
         try {
-
           const result = await generate(
 
             p,
@@ -576,9 +657,11 @@ export function createAIProvider(
 
               maxTokens:
                 cfg.maxTokens,
+              inference: cfg.inference[p.id]
             },
 
-            json
+            json,
+            diagnostic
           );
 
           // ---------------------------------------------------
@@ -593,18 +676,37 @@ export function createAIProvider(
 
           // [SỬA] Bổ sung task và attempt.
           console.info("[Alice AI]", {
-
             task,
-
             provider: p.id,
-
             model: p.model,
-
             outcome: "ok",
-
+            ...(task === "writing-assessment" ? diagnostic : {}),
             attempt: attempt + 1,
-          });
 
+            durationMs: Date.now() - startedAt,
+
+
+            // [STAB-002D] Inference diagnostics.
+            temperature:
+              p.id === "groq"
+                ? cfg.inference[p.id]?.temperature ?? null
+                : null,
+
+            reasoningEffort:
+              p.id === "groq" &&
+                p.model.startsWith("openai/gpt-oss-")
+                ? cfg.inference[p.id]?.reasoningEffort ?? "low"
+                : null,
+
+            promptTokens:
+              result.usage?.promptTokens ?? null,
+
+            completionTokens:
+              result.usage?.completionTokens ?? null,
+
+            totalTokens:
+              result.usage?.totalTokens ?? null,
+          });
           return {
 
             value,
@@ -642,6 +744,7 @@ export function createAIProvider(
               );
 
           limited ||= e.code === "AI_HTTP_429";
+          if (!e.retryable) terminalProviderErrorCode = e.code;
           if (e.code === "AI_HTTP_429" && e.retryAfterMs !== null) {
             retryAfterMs = Math.max(retryAfterMs ?? 0, e.retryAfterMs);
           }
@@ -659,6 +762,7 @@ export function createAIProvider(
             model: p.model,
 
             outcome: e.code,
+            ...(task === "writing-assessment" ? { ...diagnostic, durationMs: Date.now() - startedAt } : {}),
 
             attempt: attempt + 1,
 
@@ -680,7 +784,7 @@ export function createAIProvider(
             break;
           }
 
-          // Exponential Backoff.
+          // Chờ lùi theo cấp số nhân.
           const delay =
 
             e.retryAfterMs ??
@@ -724,7 +828,7 @@ export function createAIProvider(
 
           ? "AI_DEADLINE_EXCEEDED"
 
-          : "AI_ALL_PROVIDERS_FAILED",
+          : terminalProviderErrorCode ?? "AI_ALL_PROVIDERS_FAILED",
 
       false,
 

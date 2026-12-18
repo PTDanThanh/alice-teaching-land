@@ -723,7 +723,7 @@ export async function runMaterialPromotionWorkerOnce(
                 ? "failed"
                 : "pending";
 
-        // Atomic update:
+        // Cập nhật nguyên tử:
         // Chỉ worker còn token và lease hợp lệ
         // mới được thay đổi trạng thái.
         const updated = await MaterialUpload.updateOne(

@@ -4,7 +4,7 @@ export interface AIProvider {
   generateJson(system: string, data: unknown): Promise<unknown>;
 }
 
-// OpenAI-compatible transport; provider configuration remains server-only.
+// Giao thức truyền tải tương thích OpenAI; cấu hình nhà cung cấp chỉ dùng phía máy chủ.
 class CompatibleProvider implements AIProvider {
   async generateJson(system: string, data: unknown): Promise<unknown> {
     const base = process.env.AI_BASE_URL;

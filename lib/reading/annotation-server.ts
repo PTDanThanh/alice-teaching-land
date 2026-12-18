@@ -96,7 +96,7 @@ export function annotationsForChapter(
   }
 
   // -----------------------------------------------------------
-  // VALIDATE EXACT CONTEXT KEY
+  // XÁC THỰC KHÓA NGỮ CẢNH CHÍNH XÁC
   // -----------------------------------------------------------
 
   // Đối chiếu contextKey để tránh sử dụng sai

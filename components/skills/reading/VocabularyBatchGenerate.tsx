@@ -296,7 +296,7 @@ export function VocabularyBatchGenerate({ materialId, chapterId, version, dirty 
                 </select>
               </label>
               <label className="grid flex-1 gap-1 text-xs font-medium text-slate-600 sm:flex-none">
-                Dữ liệu WiktAPI
+                Độ đầy đủ dữ liệu
                 <select className={filterClass} disabled={busy} value={score}
                   onChange={(event) => {
                     const value = event.target.value;
@@ -378,7 +378,7 @@ export function VocabularyBatchGenerate({ materialId, chapterId, version, dirty 
                           <strong className="break-words text-base text-slate-950">{row.word}</strong>
                           <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${status.color}`}>{status.text}</span>
                           {row.dictionaryFieldCount !== undefined && (
-                            <span className="text-xs text-slate-600">WiktAPI {row.dictionaryFieldCount}/5</span>
+                            <span className="text-xs text-slate-600">{row.dictionaryFieldCount}/5 trường</span>
                           )}
                           {row.reviewStatus === "approved" && (
                             <span className="text-xs text-slate-600">Đã gắn {row.attachedPositions.length}/{row.positions.length} vị trí</span>
@@ -418,7 +418,6 @@ export function VocabularyBatchGenerate({ materialId, chapterId, version, dirty 
                                     onClick={() => setEditing({ row, candidateIndex, definition })}>Chọn nghĩa này</button>
                                 </div>
                               ))}
-                              {row.dictionary?.sourceUrl && <a className="inline-block text-violet-800 underline" href={row.dictionary.sourceUrl} target="_blank" rel="noreferrer">Mở mục từ Wiktionary</a>}
                             </div>
                           </details>
                         )}

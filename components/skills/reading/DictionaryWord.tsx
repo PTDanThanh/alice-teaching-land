@@ -151,14 +151,11 @@ function PronunciationButton(
             }
 
             if (result.provider === "browser-tts") {
-                setMessage(
-                    `Giọng đọc thiết bị${result.locale ? ` · ${result.locale}` : ""
-                    }`,
-                );
+                setMessage("Đã phát âm thành công.");
             } else if (result.provider === "piper-tts") {
-                setMessage("Audio Piper TTS");
+                setMessage("Đã phát âm thành công.");
             } else {
-                setMessage("Audio từ điển");
+                setMessage("Đã phát âm thành công.");
             }
         } catch (err) {
             if (requestId !== requestRef.current) {
@@ -246,39 +243,6 @@ function PronunciationButton(
 }
 
 
-function SourceLink({
-    href,
-    children,
-}: {
-    href: string;
-    children: ReactNode;
-}) {
-    try {
-        const url = new URL(href);
-
-        if (
-            url.protocol !== "https:" ||
-            url.username ||
-            url.password
-        ) {
-            return null;
-        }
-    } catch {
-        return null;
-    }
-
-    return (
-        <a
-            href={href}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="text-xs text-violet-700 underline underline-offset-2"
-        >
-            {children}
-        </a>
-    );
-}
-
 function LiveLookup({
     word,
     language,
@@ -342,7 +306,7 @@ function LiveLookup({
         );
     }
 
-    const { entries, sourceUrl } = state.result;
+    const { entries } = state.result;
 
     return (
         <>
@@ -399,9 +363,6 @@ function LiveLookup({
                                             : "browser-tts"
                                     }
                                 />
-                                {sound.audioSourceUrl && (
-                                    <SourceLink href={sound.audioSourceUrl}>Nguồn bản thu</SourceLink>
-                                )}
                             </div>
                         ))}
 
@@ -428,7 +389,6 @@ function LiveLookup({
                 </section>
             ))}
 
-            <SourceLink href={sourceUrl}>Wiktionary qua WiktApi</SourceLink>
         </>
     );
 }
@@ -581,14 +541,6 @@ export function DictionaryWord(props: Props) {
 
                                         </div>
                                     )}
-
-                                    {/* 6. Nguồn tri thức */}
-
-                                    <div className="border-t border-slate-200 pt-2">
-                                        <p className="text-xs font-medium text-violet-700">
-                                            Kho tri thức Alice
-                                        </p>
-                                    </div>
 
                                 </div>
                             ) : (

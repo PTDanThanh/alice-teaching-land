@@ -84,7 +84,7 @@ function YouTubeSentencePlayer({
     let disposed = false;
     const target = mountRef.current;
     if (!target) return;
-    // The iframe is recreated only when the video changes, not per sentence.
+    // Iframe chỉ được tạo lại khi video thay đổi, không phải mỗi câu.
     const child = document.createElement("div");
     target.replaceChildren(child);
     void ensureYouTubeApi().then(() => {
@@ -206,7 +206,7 @@ export default function ListeningDictation() {
         }
         if (!Array.isArray(data)) throw new Error("Dữ liệu bài luyện nghe không hợp lệ.");
         if (!cancelled) setLessons(data as PublishedListeningLesson[]);
-        // Important: do NOT auto-select the first lesson. The catalog is the landing view.
+        // Quan trọng: KHÔNG tự động chọn bài học đầu tiên. Danh mục là trang hiển thị ban đầu.
       })
       .catch((error: unknown) => {
         if (!cancelled) setLessonLoadError(error instanceof Error ? error.message : "Không tải được dữ liệu.");

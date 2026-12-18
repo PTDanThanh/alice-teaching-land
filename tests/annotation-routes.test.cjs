@@ -1,4 +1,4 @@
-// Offline route integration: actual TS route handlers; MongoDB, session, NextResponse and tokenizer are test doubles.
+// Tích hợp route ngoại tuyến: dùng handler TS thực tế; MongoDB, session, NextResponse và tokenizer là các đối tượng giả lập.
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs'); const path=require('node:path'); const Module=require('node:module');
