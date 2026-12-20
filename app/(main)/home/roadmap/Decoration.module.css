@@ -1,0 +1,68 @@
+.layer {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    pointer-events: none;
+    user-select: none;
+}
+
+.layer>img {
+    position: absolute;
+    height: auto;
+    display: block;
+}
+
+.start {
+    position: absolute;
+    /* căn theo điểm xuất phát X = 50/120 */
+    left: 12.17%;
+    top: 80%;
+    width: 8%;
+    transform: translate(-50%, -83%);
+}
+
+.flag {
+    left: 93.333%;
+    top: 35%;
+    width: 8.5%;
+    transform: translate(-25%, -86%);
+}
+
+.plane {
+    left: 21%;
+    top: 13%;
+    width: 5.5%;
+    transform: rotate(-8deg);
+}
+
+@container (max-width: 900px) {
+    .start {
+        left: 27%;
+        top: 21%;
+        width: 17%;
+    }
+
+    .flag {
+        left: 82%;
+        top: 91.67%;
+        width: 21%;
+    }
+
+    .plane {
+        left: 74%;
+        top: 5%;
+        width: 13%;
+    }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .plane {
+        animation: fly 3s ease-in-out infinite alternate;
+    }
+}
+
+@keyframes fly {
+    to {
+        transform: translate(7px, -7px) rotate(-3deg);
+    }
+}

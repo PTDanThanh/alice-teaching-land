@@ -1,0 +1,695 @@
+.section {
+  background: #faf8fa var(--scene) center top / 100% auto no-repeat;
+  color: #151a39;
+  text-align: center;
+  padding: 32px 0 24px;
+  overflow: hidden;
+  container-type: inline-size;
+}
+
+.toggle {
+  display: inline-flex;
+  background: white;
+  border: 1px solid #ded7fa;
+  border-radius: 40px;
+  padding: 4px;
+}
+
+.toggle button,
+.error button {
+  cursor: pointer;
+  border: none;
+  background: transparent;
+  color: #424565;
+  font: inherit;
+  font-weight: 600;
+  padding: 10px 20px;
+  border-radius: 32px;
+}
+
+.toggle button[aria-pressed="true"] {
+  background: #5143ef;
+  color: white;
+}
+
+.section h2 {
+  margin: 24px 12px 10px;
+  font-size: clamp(26px, 3.6vw, 52px);
+  line-height: 1.2;
+  font-weight: 800;
+}
+
+.section h2 span {
+  color: #5540dc;
+}
+
+.section p {
+  margin: 0 16px;
+  color: #505779;
+}
+
+.map {
+  position: relative;
+  max-width: 1440px;
+  margin: 32px auto 0;
+}
+
+.wide,
+.tall {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.tall {
+  display: none;
+}
+
+.station {
+  position: absolute;
+  width: 13%;
+  transform: translate(-50%, -100%);
+  text-decoration: none;
+  color: #201747;
+  border-radius: 16px;
+}
+
+/* Tọa độ SVG 1200 × 400 */
+.word {
+  left: 30%;
+  top: 80%;
+}
+
+.pdf {
+  left: 70%;
+  top: 35%;
+}
+
+.station::before {
+  content: "";
+  position: absolute;
+  bottom: -7%;
+  left: 4%;
+  width: 92%;
+  height: 16%;
+  border-radius: 50%;
+  background: linear-gradient(#ab80f7, #dfcaff);
+  box-shadow: 0 7px #7241d4, 0 12px 16px #4a27a02b;
+}
+
+.station img {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: auto;
+  transform: translateY(6%);
+}
+
+.stationIcon {
+  width: clamp(64px, 7vw, 110px);
+  height: auto;
+  object-fit: contain;
+}
+
+.label {
+  position: absolute;
+  top: calc(107% + 10px);
+  left: 50%;
+  transform: translateX(-50%);
+  display: grid;
+  gap: 2px;
+  min-width: 104px;
+  white-space: nowrap;
+  padding: 6px 16px;
+  border-radius: 20px;
+  background: white;
+  box-shadow: 0 4px 14px #45289824;
+  line-height: 1.2;
+}
+
+.label small {
+  color: #51567a;
+  font-size: 13px;
+}
+
+.section :focus-visible {
+  outline: 3px solid #3521b3;
+  outline-offset: 4px;
+}
+
+.error {
+  color: #932143;
+}
+
+.error button {
+  text-decoration: underline;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .station img {
+    transition: transform .2s ease;
+  }
+
+  .station:is(:hover, :focus-visible) img {
+    transform: translateY(0);
+  }
+}
+
+@container (max-width: 900px) {
+  .wide {
+    display: none;
+  }
+
+  .tall {
+    display: block;
+  }
+
+  .map {
+    max-width: 410px;
+    margin-top: 10px;
+  }
+
+  .station {
+    width: 30%;
+  }
+
+  .word {
+    left: 70%;
+    top: 35%;
+  }
+
+  .pdf {
+    left: 30%;
+    top: 65%;
+  }
+
+  .toggle button {
+    padding: 10px 14px;
+  }
+}
+
+.runner {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+}
+
+.station {
+  border: 0;
+  padding: 0;
+  background: none;
+  cursor: pointer;
+  font: inherit;
+  z-index: 2;
+}
+
+.station[aria-busy=true]::before,
+.station[aria-expanded=true]::before {
+  box-shadow: 0 7px #7241d4, 0 0 28px 8px #9869ff99;
+}
+
+.station[aria-expanded=true] .label {
+  outline: 2px solid #7953da;
+}
+
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.panel {
+  width: min(92%, 880px);
+  box-sizing: border-box;
+  margin: 26px auto 8px;
+  padding: 20px;
+  background: white;
+  border-radius: 22px;
+  border: 1px solid #e5dff8;
+  box-shadow: 0 10px 32px #2516570d;
+  text-align: left;
+  scroll-margin-top: 100px;
+}
+
+.panel>header,
+.panel li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.panel h3 {
+  font-size: clamp(18px, 2vw, 23px);
+  font-weight: 700;
+  margin: 0;
+}
+
+.panel button,
+.panel a {
+  color: #5037c4;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.panel button,
+.panel li a {
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: #f4f1ff;
+  border: none;
+  white-space: nowrap;
+}
+
+.panel ul {
+  padding: 0;
+  margin: 12px 0;
+  list-style: none;
+}
+
+.panel li {
+  padding: 12px 0;
+  border-top: 1px solid #eeeaf9;
+  overflow-wrap: anywhere;
+}
+
+.panel p {
+  margin: 18px 0;
+}
+
+.panel>a {
+  display: inline-block;
+  padding: 10px 0;
+}
+
+.panel a:hover {
+  text-decoration: underline;
+}
+
+@media (prefers-reduced-motion:no-preference) {
+  .panel {
+    animation: reveal .24s ease-out;
+  }
+}
+
+@keyframes reveal {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+
+/* =====================================
+   KHUNG POPOVER
+   ===================================== */
+
+.panel {
+  width: min(340px, calc(100vw - 32px));
+
+  z-index: 100;
+
+  background: #ffffff;
+
+  border: 1px solid #ddd6fe;
+  border-radius: 20px;
+
+  box-shadow:
+    0 12px 35px rgba(80, 51, 160, 0.12),
+    0 4px 12px rgba(80, 51, 160, 0.06);
+
+  text-align: left;
+  box-sizing: border-box;
+}
+
+/* Phần bên trong có thể bo góc
+   mà không làm mất mũi nhọn bên ngoài */
+
+.content {
+  position: relative;
+  overflow: hidden;
+  border-radius: 19px;
+  background: white;
+}
+
+/* =====================================
+   MŨI NHỌN
+   ===================================== */
+
+.arrow {
+  position: absolute;
+
+  width: 16px;
+  height: 16px;
+
+  background: white;
+
+  pointer-events: none;
+}
+
+/* Popover ở bên phải */
+
+.right .arrow {
+  left: -9px;
+
+  transform:
+    translateY(-50%) rotate(45deg);
+
+  border-left: 1px solid #ddd6fe;
+  border-bottom: 1px solid #ddd6fe;
+}
+
+/* Popover ở bên trái */
+
+.left .arrow {
+  right: -9px;
+
+  transform:
+    translateY(-50%) rotate(45deg);
+
+  border-top: 1px solid #ddd6fe;
+  border-right: 1px solid #ddd6fe;
+}
+
+/* Popover bên dưới */
+
+.bottom .arrow {
+  top: -9px;
+
+  transform:
+    translateX(-50%) rotate(45deg);
+
+  border-left: 1px solid #ddd6fe;
+  border-top: 1px solid #ddd6fe;
+}
+
+/* =====================================
+   HEADER
+   ===================================== */
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  gap: 12px;
+
+  padding: 16px 18px;
+
+  border-bottom: 1px solid #ede9fe;
+}
+
+.title {
+  margin: 0;
+
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.4;
+
+  color: #171738;
+}
+
+/* Nút đóng */
+
+.closeButton {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  width: 30px;
+  height: 30px;
+
+  flex-shrink: 0;
+
+  border: none;
+  border-radius: 50%;
+
+  background: transparent;
+  color: #9182ba;
+
+  cursor: pointer;
+
+  transition:
+    background-color 0.2s ease,
+    color 0.2s ease;
+}
+
+.closeButton:hover {
+  background: #f3efff;
+  color: #6d28d9;
+}
+
+/* =====================================
+   DANH SÁCH TÀI LIỆU
+   ===================================== */
+
+.list {
+  max-height: min(248px, 45vh);
+
+  overflow-y: auto;
+
+  scrollbar-width: thin;
+  scrollbar-color: #c4b5fd transparent;
+}
+
+.item {
+  display: flex;
+  align-items: center;
+
+  gap: 12px;
+
+  min-height: 58px;
+
+  padding: 10px 18px;
+
+  text-decoration: none;
+
+  border-bottom: 1px solid #f1eff8;
+
+  transition:
+    background-color 0.2s ease;
+}
+
+.item:last-child {
+  border-bottom: none;
+}
+
+.item:hover {
+  background: #f7f5ff;
+}
+
+.icon {
+  width: 34px;
+  height: 34px;
+
+  flex-shrink: 0;
+  object-fit: contain;
+}
+
+.itemTitle {
+  flex: 1;
+  min-width: 0;
+
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.5;
+
+  color: #222344;
+
+  /* Giới hạn tối đa hai dòng */
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+.chevron {
+  flex-shrink: 0;
+
+  color: #9974ea;
+
+  transition: transform 0.2s ease;
+}
+
+.item:hover .chevron {
+  transform: translateX(3px);
+}
+
+/* =====================================
+   FOOTER
+   ===================================== */
+
+.footer {
+  display: flex;
+  align-items: center;
+
+  gap: 8px;
+
+  padding: 15px 18px;
+
+  background: #f5f2ff;
+
+  color: #6334dc;
+
+  font-size: 14px;
+  font-weight: 600;
+
+  text-decoration: none;
+
+  border-top: 1px solid #ede9fe;
+
+  transition: background-color 0.2s ease;
+}
+
+.footer:hover {
+  background: #ede9fe;
+}
+
+/* =====================================
+   EMPTY STATE VÀ LOADING
+   ===================================== */
+
+.message,
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+
+  gap: 10px;
+
+  padding: 28px 16px;
+
+  font-size: 14px;
+  text-align: center;
+
+  color: #64748b;
+}
+
+.empty svg {
+  color: #a78bfa;
+}
+
+/* =====================================
+   HIỆU ỨNG XUẤT HIỆN
+   ===================================== */
+
+@media (prefers-reduced-motion: no-preference) {
+
+  .right {
+    animation: openRight 0.25s ease-out;
+  }
+
+  .left {
+    animation: openLeft 0.25s ease-out;
+  }
+
+  .bottom {
+    animation: openBottom 0.25s ease-out;
+  }
+}
+
+@keyframes openRight {
+  from {
+    opacity: 0;
+    transform: translateX(-12px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes openLeft {
+  from {
+    opacity: 0;
+    transform: translateX(12px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes openBottom {
+  from {
+    opacity: 0;
+    transform: translateY(-12px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* =====================================
+   KEYBOARD ACCESSIBILITY
+   ===================================== */
+
+.panel :focus-visible {
+  outline: 2px solid #7c3aed;
+  outline-offset: -3px;
+}
+
+/* =====================================
+   MOBILE
+   ===================================== */
+
+@media (max-width: 768px) {
+
+  .panel {
+    width: min(300px, calc(100vw - 32px));
+    margin: 0;
+    padding: 0;
+    border-radius: 16px;
+  }
+
+  .content {
+    border-radius: 15px;
+  }
+
+  .title {
+    font-size: 15px;
+  }
+
+  .header {
+    padding: 11px 14px;
+  }
+
+  .list {
+    max-height: min(208px, 36dvh);
+  }
+
+  .item {
+    min-height: 50px;
+    padding: 8px 14px;
+    gap: 9px;
+  }
+
+  .itemTitle {
+    font-size: 14px;
+  }
+
+  .icon {
+    width: 28px;
+    height: 28px;
+  }
+
+  .footer {
+    min-height: 44px;
+    justify-content: center;
+    padding: 10px 14px;
+  }
+
+  .message,
+  .empty {
+    padding: 18px 14px;
+  }
+}
