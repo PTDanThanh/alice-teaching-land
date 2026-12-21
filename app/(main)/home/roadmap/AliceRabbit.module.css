@@ -1,0 +1,329 @@
+/* =========================================
+   1. TRẠNG THÁI MẶC ĐỊNH
+   ========================================= */
+
+.rabbit {
+    pointer-events: none;
+}
+
+/* 
+   transform-origin:
+   Xác định tâm xoay của từng bộ phận.
+
+   Các tọa độ bên dưới sử dụng hệ tọa độ
+   SVG của nhân vật, không phải toàn bộ trang.
+*/
+
+.frontLeg,
+.backLeg,
+.frontArm,
+.backArm,
+.body,
+.head,
+.ears,
+.backpack,
+.tail {
+    transform-box: view-box;
+}
+
+/* Tâm xoay tại khớp chân trước */
+
+.frontLeg {
+    transform-origin: 85px 133px;
+}
+
+/* Tâm xoay tại khớp chân sau */
+
+.backLeg {
+    transform-origin: 74px 132px;
+}
+
+/* Tâm xoay tại vai */
+
+.frontArm {
+    transform-origin: 83px 107px;
+}
+
+.backArm {
+    transform-origin: 94px 105px;
+}
+
+/* Tâm xoay tại cổ */
+
+.head {
+    transform-origin: 85px 98px;
+}
+
+/* Tâm xoay tại gốc tai */
+
+.ears {
+    transform-origin: 76px 51px;
+}
+
+/* Tâm xoay ba lô */
+
+.backpack {
+    transform-origin: 64px 101px;
+}
+
+/* Tâm xoay đuôi */
+
+.tail {
+    transform-origin: 50px 130px;
+}
+
+/* =========================================
+   2. CHUYỂN ĐỘNG CHÂN TRƯỚC
+   ========================================= */
+
+.running .frontLeg {
+    animation: frontLegRun 0.42s linear infinite;
+}
+
+@keyframes frontLegRun {
+
+    /* Chân vươn về phía trước */
+    0% {
+        transform: rotate(-43deg);
+    }
+
+    /* Chân chạm đất */
+    25% {
+        transform: rotate(0deg);
+    }
+
+    /* Chân đạp về phía sau */
+    50% {
+        transform: rotate(43deg);
+    }
+
+    /* Thu chân lên để chuẩn bị bước mới */
+    75% {
+        transform: translateY(-5px) rotate(5deg);
+    }
+
+    /* Quay lại tư thế ban đầu */
+    100% {
+        transform: rotate(-43deg);
+    }
+}
+
+/* =========================================
+   3. CHUYỂN ĐỘNG CHÂN SAU
+   Ngược pha với chân trước
+   ========================================= */
+
+.running .backLeg {
+    animation: backLegRun 0.42s linear infinite;
+}
+
+@keyframes backLegRun {
+
+    0% {
+        transform: rotate(43deg);
+    }
+
+    25% {
+        transform: translateY(-5px) rotate(5deg);
+    }
+
+    50% {
+        transform: rotate(-43deg);
+    }
+
+    75% {
+        transform: rotate(0deg);
+    }
+
+    100% {
+        transform: rotate(43deg);
+    }
+}
+
+/* =========================================
+   4. CHUYỂN ĐỘNG HAI TAY
+   Tay và chân cùng phía chuyển động ngược nhau
+   ========================================= */
+
+.running .frontArm {
+    animation: frontArmRun 0.42s ease-in-out infinite;
+}
+
+.running .backArm {
+    animation: backArmRun 0.42s ease-in-out infinite;
+}
+
+@keyframes frontArmRun {
+
+    0%, 100% {
+        transform: rotate(25deg);
+    }
+
+    50% {
+        transform: rotate(-30deg);
+    }
+}
+
+@keyframes backArmRun {
+
+    0%, 100% {
+        transform: rotate(-25deg);
+    }
+
+    50% {
+        transform: rotate(30deg);
+    }
+}
+
+/* =========================================
+   5. CHUYỂN ĐỘNG THÂN
+   Mỗi chu kỳ chân có hai lần nhún
+   ========================================= */
+
+.running .body {
+    animation: bodyBounce 0.21s ease-in-out infinite;
+}
+
+@keyframes bodyBounce {
+
+    0%, 100% {
+        transform: translateY(0);
+    }
+
+    50% {
+        transform: translateY(-2px);
+    }
+}
+
+/* =========================================
+   6. CHUYỂN ĐỘNG ĐẦU
+   ========================================= */
+
+.running .head {
+    animation: headRun 0.42s ease-in-out infinite;
+}
+
+@keyframes headRun {
+
+    0%, 100% {
+        transform: rotate(-2deg);
+    }
+
+    50% {
+        transform: rotate(3deg);
+    }
+}
+
+/* =========================================
+   7. CHUYỂN ĐỘNG TAI THỎ
+   ========================================= */
+
+.running .ears {
+    animation: earsRun 0.42s ease-in-out infinite;
+}
+
+@keyframes earsRun {
+
+    0%, 100% {
+        transform: rotate(-4deg);
+    }
+
+    50% {
+        transform: rotate(8deg);
+    }
+}
+
+/* =========================================
+   8. BA LÔ NẢY NHẸ
+   ========================================= */
+
+.running .backpack {
+    animation: backpackBounce 0.42s ease-in-out infinite;
+}
+
+@keyframes backpackBounce {
+
+    0%, 100% {
+        transform: translateY(0) rotate(0deg);
+    }
+
+    50% {
+        transform: translateY(-3px) rotate(-4deg);
+    }
+}
+
+/* =========================================
+   9. CHUYỂN ĐỘNG ĐUÔI
+   ========================================= */
+
+.running .tail {
+    animation: tailBounce 0.21s ease-in-out infinite;
+}
+
+@keyframes tailBounce {
+
+    0%, 100% {
+        transform: translateY(0);
+    }
+
+    50% {
+        transform: translateY(-3px);
+    }
+}
+
+/* =========================================
+   10. CHỚP MẮT
+   Hoạt động cả khi đứng và chạy
+   ========================================= */
+
+.eyes {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: blink 4s infinite;
+}
+
+@keyframes blink {
+
+    0%, 92%, 100% {
+        transform: scaleY(1);
+    }
+
+    95% {
+        transform: scaleY(0.08);
+    }
+}
+
+/* =========================================
+   11. ĐỨNG NGHỈ
+   Chỉ thực hiện khi thỏ không chạy
+   ========================================= */
+
+.rabbit:not(.running) .ears {
+    animation: idleEars 3s ease-in-out infinite;
+}
+
+@keyframes idleEars {
+
+    0%, 75%, 100% {
+        transform: rotate(0deg);
+    }
+
+    85% {
+        transform: rotate(5deg);
+    }
+
+    92% {
+        transform: rotate(-3deg);
+    }
+}
+
+/* =========================================
+   12. HỖ TRỢ NGƯỜI DÙNG GIẢM CHUYỂN ĐỘNG
+   ========================================= */
+
+@media (prefers-reduced-motion: reduce) {
+    .rabbit *,
+    .running * {
+        animation: none !important;
+    }
+}
