@@ -1,5 +1,8 @@
 .section {
-  background: #faf8fa var(--scene) center top / 100% auto no-repeat;
+  --surface: #f6f3ff;
+  background:
+    linear-gradient(transparent 84%, var(--surface)) center top / 100% 41.62vw no-repeat,
+    var(--surface) var(--scene) center top / 100% auto no-repeat;
   color: #151a39;
   text-align: center;
   padding: 32px 0 24px;

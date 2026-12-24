@@ -1,15 +1,17 @@
-
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { SaveButton, useProgress } from "@/components/profile/library";
 import Link from "next/link";
+import QuizletTest from "@/components/flashcards/quizlet-test";
+import QuizletAccess from "@/components/flashcards/quizlet-access";
 import {
-    ArrowRight,
-    BookOpen,
-    ExternalLink,
-    Layers3,
+    BookOpen, Star,
+    ArrowRight, Check, Layers3, GraduationCap, ClipboardCheck, LayoutGrid, Headphones, ChevronRight,
 } from "lucide-react";
+import styles from "./Boats.module.css";
 
+import { validateQuizletUrl, type QuizletEmbedMode } from "@/lib/quizlet-url";
 import { Button } from "@/components/ui/button";
 
 // Kiểu dữ liệu đồng bộ với API /api/flashcards
@@ -18,12 +20,24 @@ type Language = "fr" | "en";
 type PublicFlashcardSet = {
     _id: string;
     slug: string;
+    clickCount: number;
     title: string;
     description: string;
     language: Language;
     level: string;
+    quizletUrl?: string;
+    modes?: Partial<Record<QuizletEmbedMode, { enabled: boolean; embedUrl: string }>>;
     status?: "draft" | "published";
+
 };
+
+const modes = [
+    { id: "flashcards", label: "Thẻ từ", icon: Layers3 },
+    { id: "learn", label: "Học", icon: GraduationCap },
+    { id: "test", label: "Kiểm tra", icon: ClipboardCheck },
+    { id: "match", label: "Ghép cặp", icon: LayoutGrid },
+    { id: "spell", label: "Đánh vần", icon: Headphones },
+] as const;
 
 export default function FlashcardSection() {
     // Giữ mặc định tiếng Pháp như giao diện cũ
@@ -116,13 +130,63 @@ export default function FlashcardSection() {
         [rows, language],
     );
 
-    // Nếu chưa chọn bộ nào thì lấy bộ đầu tiên
-    const selectedSet =
-        sets.find((item) => item._id === selectedId) ??
-        sets[0] ??
-        null;
+    // Xếp hạng sau khi lọc EN/FR. Giữ thứ tự API khi bằng điểm.
+    const topSets = useMemo(() => [...sets]
+        .sort((a, b) => (b.clickCount ?? 0) - (a.clickCount ?? 0))
+        .slice(0, 5), [sets]);
+
+    const [hoverId, setHoverId] = useState<string | null>(null);
+    const [previewId, setPreviewId] = useState<string | null>(null);
+    const [modeId, setModeId] = useState<QuizletEmbedMode>("flashcards");
+
+    // Chỉ tải preview nếu chuột dừng trên một thẻ.
+    useEffect(() => {
+        if (!hoverId) return;
+        const timer = setTimeout(() => setPreviewId(hoverId), 350);
+        return () => clearTimeout(timer);
+    }, [hoverId]);
+
+    function clearPreview() {
+        setHoverId(null);
+        setPreviewId(null);
+    }
+
+    const activeSet = topSets.find(s => s._id === selectedId) ?? topSets[0];
+    const selectedSet = topSets.find(s => s._id === previewId) ?? activeSet;
+    const previewing = activeSet !== selectedSet;
+
+    function getModes(set?: PublicFlashcardSet) {
+        return modes.flatMap(mode => {
+            const config = set?.modes?.[mode.id];
+            if (!config?.enabled || typeof config.embedUrl !== "string") return [];
+            const url = validateQuizletUrl(config.embedUrl, true);
+            return url ? [{ ...mode, url }] : [];
+        });
+    }
+
+    const activeModes = getModes(activeSet);
+    const activeMode = activeModes.find(m => m.id === modeId) ?? activeModes[0];
+    const availableModes = previewing ? getModes(selectedSet) : activeModes;
+    const currentMode = previewing ? availableModes[0] : activeMode;
+    const embedUrl = currentMode?.url;
+    useProgress("flashcard", selectedId ? activeSet?.slug ?? "" : "", activeSet?.title ?? "", 0, 0, activeMode?.id);
+
+    function chooseSet(item: PublicFlashcardSet) {
+        clearPreview();
+        if (item._id !== activeSet?._id) setModeId("flashcards");
+        setSelectedId(item._id);
+        // Không chờ thống kê và không đảo thứ tự khi học viên đang chọn.
+        void fetch(`/api/flashcards/${encodeURIComponent(item.slug)}/click`, {
+            method: "POST", keepalive: true,
+        }).then(r => {
+            if (!r.ok) console.warn("Không ghi được lượt chọn", r.status);
+        }).catch(() => console.warn("Không kết nối được API lượt chọn"));
+    }
 
     function changeLanguage(value: Language) {
+        if (language === value) return;
+        setModeId("flashcards");
+        clearPreview();
         setLanguage(value);
         setSelectedId(null);
     }
@@ -130,32 +194,28 @@ export default function FlashcardSection() {
     return (
         <section
             aria-labelledby="flashcard-heading"
-            className="bg-[#F6F3FF] px-4 py-8 sm:px-6 lg:py-10"
+            className="bg-[#F6F3FF] px-4 pb-8 sm:px-6 lg:pb-10"
         >
             <div className="mx-auto max-w-7xl">
-                {/* Tiêu đề: giữ nguyên giao diện cũ */}
-                <div className="text-center">
-                    <span className=" mt-3 inline-flex rounded-full bg-[#EBE6FF] px-3 py-1 text-xs font-medium text-[#5143EF]">
-                        HỌC VỚI FLASHCARD
-                    </span>
-
-                    <h2
-                        id="flashcard-heading"
-                        className="mt-4 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl"
-                    >
-                        Ghi Nhớ Từ Vựng Dễ Dàng
-                    </h2>
-
-                    <p className="mx-auto mt-3 max-w-2xl text-sm leading-6 text-slate-500">
-                        Học từ vựng theo từng bộ thẻ và luyện tập cùng
-                        các hoạt động trên Quizlet.
-                    </p>
-
+                <div aria-hidden="true" className="flex items-center gap-4 pb-2">
+                    <span className="h-px flex-1 bg-linear-to-r from-transparent to-violet-300" />
+                    <Star strokeWidth={1.5} className={`${styles.dividerStar} size-10 fill-[#FFD54F] text-[#E59A12] sm:size-12`} />
+                    <span className="h-px flex-1 bg-linear-to-l from-transparent to-violet-300" />
+                </div>
+                <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
+                    <div>
+                        <span className="flex items-center gap-2 text-xs font-bold tracking-widest text-[#5143EF]">
+                            <Layers3 className="size-4" /> HỌC VỚI FLASHCARD
+                        </span>
+                        <h2 id="flashcard-heading" className="mt-2 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
+                            Ghi nhớ từ vựng dễ dàng
+                        </h2>
+                    </div>
                     {/* Bộ lọc ngôn ngữ */}
                     <div
                         role="group"
                         aria-label="Ngôn ngữ bộ thẻ"
-                        className="mt-5 inline-flex gap-1 rounded-full border border-[#E5DFFF] bg-white p-1"
+                        className="inline-flex shrink-0 gap-1 rounded-full border border-[#E5DFFF] bg-white p-1"
                     >
                         {(
                             [
@@ -180,208 +240,110 @@ export default function FlashcardSection() {
                     </div>
                 </div>
 
-                {/* Trạng thái tải dữ liệu */}
-                {loading && (
-                    <p
-                        role="status"
-                        className="mt-6 text-center text-sm text-slate-500"
-                    >
-                        Đang tải danh sách Flashcard...
-                    </p>
-                )}
-
-                {error && !loading && (
-                    <p
-                        role="alert"
-                        className="mt-6 rounded-xl border border-red-200 bg-white p-4 text-center text-sm text-red-600"
-                    >
-                        {error}
-                    </p>
-                )}
-
-                {/* Giữ bố cục hai cột như thiết kế cũ */}
-                <div className="mt-6 grid items-start gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(280px,0.8fr)]">
-                    {/* Cột trái: bộ Flashcard được chọn */}
-                    <div className="min-w-0 rounded-2xl border border-[#EAE5F5] bg-white p-3 shadow-sm sm:p-4">
-                        {selectedSet && !loading && !error ? (
-                            <>
-                                <div className="mb-4 flex items-start justify-between gap-3">
-                                    <div>
-                                        <h3 className="font-bold text-slate-900">
-                                            {selectedSet.title}
-                                        </h3>
-
-                                        <p className="mt-1 text-sm leading-6 text-slate-500">
-                                            {selectedSet.description}
-                                        </p>
-                                    </div>
-
-                                    {/* Liên kết đến trang /flashcards */}
-                                    <div className="mt-4 flex justify-end">
-                                        <Link
-                                            href="/flashcards"
-                                            className="inline-flex items-center gap-2 text-sm font-semibold text-[#5143EF] hover:underline"
-                                        >
-                                            Xem tất cả bộ từ vựng
-
-                                            <ExternalLink
-                                                aria-hidden="true"
-                                                className="h-4 w-4"
-                                            />
-                                        </Link>
+                {selectedSet && !loading && !error ? (
+                    <>
+                        {/* Đồng bộ chiều cao hai cột trên desktop */}
+                        <div className="mt-6 grid items-stretch gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(320px,32%)]">
+                            <aside className="min-w-0 lg:relative lg:col-start-2 lg:row-start-1">
+                                <div className="flex flex-col lg:absolute lg:inset-0">
+                                    {/* Không dùng khung trắng chung. Mỗi bài là một thuyền. */}
+                                    <div className="flex min-h-0 flex-col gap-8 overflow-y-auto px-3 py-6 lg:flex-1">
+                                        {topSets.map((item, i) => {
+                                            const active = activeSet?._id === item._id;
+                                            const color = ["#6952ef", "#f98c61", "#26aaa6", "#e981ac", "#5486ec"][i];
+                                            return (
+                                                <button key={item._id} type="button" aria-pressed={active}
+                                                    className={styles.boat} style={{ animationDelay: `-${i * .87}s` }}
+                                                    onPointerEnter={e => {
+                                                        if (e.pointerType === "mouse" && !active) setHoverId(item._id);
+                                                    }}
+                                                    onPointerLeave={clearPreview} onPointerCancel={clearPreview}
+                                                    onClick={() => chooseSet(item)}>
+                                                    <span className="flex min-h-20 items-center gap-3 rounded-2xl border border-violet-100 bg-white p-3 text-left shadow-md transition-transform in-aria-pressed:border-indigo-400">
+                                                        <svg aria-hidden="true" viewBox="0 0 54 54" width="44" className="shrink-0">
+                                                            <circle cx="27" cy="27" r="26" fill={color} opacity=".11" />
+                                                            <path d="M26 8V36" stroke="#414067" strokeWidth="2" />
+                                                            <path d="M23 12L9 32H23Z" fill={color} opacity=".5" />
+                                                            <path d="M29 9Q44 21 44 32H29Z" fill={color} />
+                                                            <path d="M7 35H47L40 43H15Z" fill="#393569" />
+                                                            <path d="M8 45q5 4 10 0t10 0t10 0t9 0" fill="none" stroke="#75bbea" strokeWidth="2" />
+                                                        </svg>
+                                                        <span className="line-clamp-3 min-w-0 flex-1 text-sm font-bold wrap-anywhere">{item.title}</span>
+                                                        {active ? <Check className="size-4 text-indigo-600" /> : <ArrowRight className="size-4 text-indigo-400" />}
+                                                    </span>
+                                                </button>
+                                            );
+                                        })}
                                     </div>
                                 </div>
-
-                                {/* Xem trước bộ thẻ thực tế */}
-                                <div className="flex min-h-[360px] flex-col items-center justify-center overflow-hidden rounded-xl bg-gradient-to-br from-[#EEE9FF] via-[#F9F7FF] to-[#E8F0FF] px-6 py-10 text-center">
-                                    <div className="relative mb-8 flex h-36 w-48 items-center justify-center">
-                                        <div className="absolute h-28 w-36 -rotate-12 rounded-2xl bg-violet-200" />
-
-                                        <div className="absolute h-28 w-36 rotate-12 rounded-2xl bg-white shadow-lg" />
-
-                                        <div className="relative flex h-28 w-36 items-center justify-center rounded-2xl bg-white shadow-xl">
-                                            <Layers3 className="h-14 w-14 text-[#5143EF]" />
-                                        </div>
+                            </aside>
+                            <div className="min-w-0 rounded-2xl border border-violet-100 bg-white p-3 shadow-sm sm:p-5">
+                                <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+                                    <div className="min-w-0 flex-1 basis-56 wrap-anywhere">
+                                        <h3 className="text-lg font-bold text-slate-900">{selectedSet.title}</h3>
+                                        <p className="text-sm leading-6 text-slate-500">{selectedSet.description}</p>
                                     </div>
-
-                                    <h4 className="max-w-lg text-xl font-extrabold text-slate-900">
-                                        {selectedSet.title}
-                                    </h4>
-
-
-                                    <p className="mt-3 max-w-md text-sm leading-7 text-slate-600">
-                                        {selectedSet.description}
-                                    </p>
-
-                                    <span className="mt-4 rounded-full bg-white px-4 py-1.5 text-xs font-semibold text-[#5143EF]">
-                                        {selectedSet.language === "fr"
-                                            ? "Tiếng Pháp"
-                                            : "Tiếng Anh"}{" "}
-                                        · {selectedSet.level}
-                                    </span>
-
-                                    {/* Mở bộ thẻ thật trên trang chi tiết */}
-                                    <Button
-                                        asChild
-                                        className="mt-7 rounded-xl bg-[#5143EF] px-6 text-white hover:bg-[#4435DC]"
+                                    <Link
+                                        href="/flashcards"
+                                        className="inline-flex items-center gap-1 text-sm font-semibold text-indigo-600 transition-colors hover:text-indigo-800"
                                     >
-                                        <Link
-                                            href={`/flashcards/${encodeURIComponent(
-                                                selectedSet.slug,
-                                            )}`}
-                                        >
-                                            Bắt đầu học
-
-                                            <ArrowRight
-                                                aria-hidden="true"
-                                                className="ml-2 h-4 w-4"
-                                            />
-                                        </Link>
-                                    </Button>
+                                        Xem tất cả
+                                        <ChevronRight className="size-4" />
+                                    </Link>
+                                    <SaveButton compact item={{ kind: "flashcard", id: selectedSet.slug, title: selectedSet.title }} />
                                 </div>
-
-
-                            </>
-                        ) : (
-                            <div className="flex min-h-[360px] flex-col items-center justify-center px-6 text-center">
-                                <BookOpen className="h-10 w-10 text-[#5143EF]" />
-
-                                <h3 className="mt-4 font-semibold text-slate-900">
-                                    {loading
-                                        ? "Đang tải bộ từ vựng"
-                                        : error
-                                            ? "Không thể tải dữ liệu"
-                                            : "Bộ thẻ đang được cập nhật"}
-                                </h3>
-
-                                <p className="mt-2 text-sm text-slate-500">
-                                    {loading
-                                        ? "Vui lòng đợi trong giây lát."
-                                        : error ||
-                                        `Chưa có bộ thẻ ${language === "fr"
-                                            ? "tiếng Pháp"
-                                            : "tiếng Anh"
-                                        }.`}
-                                </p>
-                            </div>
-                        )}
-                    </div>
-
-                    {/* Cột phải: danh sách bộ thẻ thật */}
-                    <aside
-                        aria-label="Danh sách bộ từ vựng"
-                        className="w-full rounded-2xl  bg-white p-4 "
-                    >
-                        <div className="flex items-center justify-between gap-3">
-                            <h3 className="font-semibold text-slate-900">
-                                Chọn bộ từ vựng
-                            </h3>
-
-                            {/* {!loading && !error && (
-                                <span className="rounded-full bg-[#EBE6FF] px-2.5 py-1 text-xs font-semibold text-[#5143EF]">
-                                    {sets.length} bộ
-                                </span>
-                            )} */}
-                        </div>
-
-                        <div className="mt-4 max-h-[650px] space-y-3 overflow-y-auto pr-1">
-                            {!loading &&
-                                !error &&
-                                sets.map((item, index) => {
-                                    const active =
-                                        selectedSet?._id === item._id;
-
-                                    return (
-                                        <button
-                                            key={item._id}
-                                            type="button"
-                                            onClick={() => setSelectedId(item._id)}
-                                            aria-pressed={active}
-                                            className={`flex w-full items-start gap-3 rounded-xl border p-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5143EF] ${active
-                                                ? "border-[#DDD7FF] bg-[#F6F3FF]"
-                                                : "border-slate-200 hover:bg-slate-50"
-                                                }`}
-                                        >
-                                            <span
-                                                className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-bold ${active
-                                                    ? "bg-[#5143EF] text-white"
-                                                    : "bg-slate-100 text-slate-600"
-                                                    }`}
+                                {availableModes.length > 1 && (
+                                    <div role="group" aria-label="Chế độ học" className="mb-3 flex flex-wrap gap-2">
+                                        {availableModes.map(({ id, label, icon: Icon }) => (
+                                            <button
+                                                key={id}
+                                                type="button"
+                                                aria-pressed={currentMode.id === id}
+                                                onClick={() => { setSelectedId(selectedSet._id); setModeId(id); }}
+                                                className="inline-flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-600 hover:bg-slate-50 aria-pressed:border-indigo-200 aria-pressed:bg-indigo-50 aria-pressed:text-indigo-700"
                                             >
-                                                {index + 1}
-                                            </span>
+                                                <Icon className="size-4" /> {label}
+                                            </button>
+                                        ))}
+                                    </div>
+                                )}
+                                {embedUrl && currentMode?.id === "test" ? (
+                                    <QuizletTest
+                                        key={embedUrl}
+                                        src={embedUrl}
+                                        center={!previewing && modeId === "test"}
+                                        title={`Quizlet — ${selectedSet.title} — Kiểm tra`}
+                                    />
+                                ) : embedUrl ? (
+                                    <iframe
+                                        key={selectedSet._id + embedUrl}
+                                        src={embedUrl}
+                                        title={`Quizlet — ${selectedSet.title}`}
+                                        allowFullScreen
+                                        loading="lazy"
+                                        className="block h-[clamp(500px,60dvh,600px)] w-full rounded-xl border-0 bg-[#F6F3FF]"
+                                    />
+                                ) : (
+                                    <p role="status" className="rounded-xl bg-[#F6F3FF] p-6 text-center text-sm text-slate-600">
+                                        Bộ thẻ này chưa có chế độ học nhúng khả dụng.
+                                    </p>
+                                )}
 
-                                            <span className="min-w-0 flex-1">
-                                                <span className="block text-sm font-semibold text-slate-900">
-                                                    {item.title}
-                                                </span>
-
-                                                <span className="mt-1 block text-xs leading-5 text-slate-500">
-                                                    {item.description}
-                                                </span>
-
-                                                <span className="mt-2 inline-flex rounded-full bg-[#EBE6FF] px-2 py-0.5 text-xs text-[#5143EF]">
-                                                    {item.level}
-                                                </span>
-                                            </span>
-                                        </button>
-                                    );
-                                })}
-
-                            {!loading && !error && sets.length === 0 && (
-                                <p className="text-sm text-slate-500">
-                                    Chưa có bộ từ vựng.
-                                </p>
-                            )}
-
-                            {loading && (
-                                <p className="text-sm text-slate-500">
-                                    Đang tải...
-                                </p>
-                            )}
+                                <div className="mt-3 empty:hidden [&>div]:mb-0 [&>div]:flex-wrap">
+                                    <QuizletAccess url={selectedSet.quizletUrl} hasEmbed={Boolean(embedUrl)} />
+                                </div>
+                            </div>
                         </div>
-                    </aside>
-                </div>
+                    </>
+                ) : (
+                    <div role={error ? "alert" : "status"} className="mt-6 flex flex-col items-center gap-2 rounded-2xl bg-white p-8 text-center">
+                        <BookOpen className="size-8 text-[#5143EF]" />
+                        <p className="font-semibold text-slate-700">
+                            {loading ? "Đang tải bộ từ vựng…" : error ||
+                                `Chưa có bộ thẻ ${language === "fr" ? "tiếng Pháp" : "tiếng Anh"}.`}
+                        </p>
+                    </div>
+                )}
 
                 {/* Hỗ trợ trình đọc màn hình */}
                 <p

@@ -9,6 +9,7 @@ import {
   PenLine,
 } from "lucide-react";
 
+import { SkillBanner } from "./skill-banner";
 import ListeningDictation from "./listening-dictation";
 import SpeakingPractice from "./speaking-practice";
 import ReadingPractice from "./reading-practice";
@@ -25,38 +26,30 @@ const skills = [
   {
     key: "listening",
     title: "Listening",
-    description: "Luyện nghe và chép chính tả qua video YouTube.",
     icon: Headphones,
     color: "text-violet-600",
     active: "border-violet-300 bg-violet-50",
-    available: true,
   },
   {
     key: "speaking",
     title: "Speaking",
-    description: "Phát triển khả năng giao tiếp và phát âm.",
     icon: Mic2,
     color: "text-rose-600",
     active: "border-rose-300 bg-rose-50",
-    available: false,
   },
   {
     key: "reading",
     title: "Reading",
-    description: "Nâng cao kỹ năng đọc hiểu.",
     icon: BookOpenText,
     color: "text-sky-600",
     active: "border-sky-300 bg-sky-50",
-    available: false,
   },
   {
     key: "writing",
     title: "Writing",
-    description: "Rèn luyện kỹ năng viết.",
     icon: PenLine,
     color: "text-amber-600",
     active: "border-amber-300 bg-amber-50",
-    available: true,
   },
 ] as const;
 
@@ -75,6 +68,8 @@ export function SkillTabs() {
     if (tab === activeTab) return;
 
     const params = new URLSearchParams(searchParams.toString());
+    params.delete("resume");
+    params.delete("transcript");
     for (const detailParam of skillDetailParams) {
       params.delete(detailParam);
     }
@@ -84,7 +79,9 @@ export function SkillTabs() {
   }
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-5">
+      {/* Dùng chung activeTab cho banner và nội dung, kể cả khi tải lại trang. */}
+      <SkillBanner skill={activeTab} />
 
       {/* Navigation tabs */}
       <div
@@ -149,7 +146,7 @@ export function SkillTabs() {
         id="skill-panel"
         role="tabpanel"
         aria-labelledby={`tab-${activeTab}`}
-        className="min-w-0  p-5 sm:p-6"
+        className="min-w-0 pt-2 sm:p-6"
       >
         {activeTab === "listening" ? (
           <ListeningDictation />

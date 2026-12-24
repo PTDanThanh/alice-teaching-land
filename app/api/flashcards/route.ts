@@ -19,7 +19,7 @@ export async function GET() {
         createdAt: -1,
       })
       .select(
-        "slug title description language level quizletUrl modes",
+        "slug title description language level quizletUrl modes clickCount"
       )
       .lean();
 

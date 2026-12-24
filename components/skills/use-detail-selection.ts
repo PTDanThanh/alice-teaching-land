@@ -12,6 +12,8 @@ export function useDetailSelection(param: SkillDetailParam) {
 
   function updateSelection(id: string | null) {
     const params = new URLSearchParams(searchParams.toString());
+    params.delete("resume");
+    params.delete("transcript");
     for (const detailParam of skillDetailParams) {
       params.delete(detailParam);
     }
@@ -30,5 +32,14 @@ export function useDetailSelection(param: SkillDetailParam) {
     selectedId: searchParams.get(param),
     openDetail: (id: string) => updateSelection(id),
     closeDetail: () => updateSelection(null),
+  };
+}
+
+export function useResumePosition(total: number) {
+  const params = useSearchParams();
+  const position = Number(params.get("resume")) - 1;
+  return {
+    index: Number.isSafeInteger(position) && position >= 0 && position < total ? position : 0,
+    transcript: params.get("transcript") === "1",
   };
 }

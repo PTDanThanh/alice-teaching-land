@@ -1,4 +1,4 @@
-import { isValidMaterialKey } from "@/lib/material-storage";
+import { isDownloadableMaterialKey } from "@/lib/material-storage";
 
 export type MaterialUploadPhase =
     | "ready"
@@ -35,7 +35,7 @@ export function getMaterialUploadState(
     const expired = !Number.isFinite(expiresAt) || expiresAt <= now;
     const verifiedKey =
         upload.objectKey.startsWith("materials/verified/") &&
-        isValidMaterialKey(upload.objectKey);
+        isDownloadableMaterialKey(upload.objectKey);
     const ready =
         upload.status === "confirmed" &&
         upload.scanStatus === "clean" &&

@@ -7,20 +7,16 @@ import { usePathname, useRouter } from "next/navigation";
 import apiClient, {
     getApiErrorMessage,
     refreshAccessToken,
-    type ApiResponse,
 } from "@/lib/http";
 
-type AuthUser = {
-    id: string;
-    fullName: string;
-    email: string;
-    role: "admin" | "client";
+import type { SessionUser as AuthUser } from "@/lib/auth/session";
+import { useAccountPublisher } from "@/components/profile/library";
 
-};
 // Làm mới access token trước khi hết hạn 60 giây.
 const REFRESH_BEFORE_MS = 60_000;
 
 export default function HeaderAuth() {
+    const publish = useAccountPublisher();
     const router = useRouter();
     const pathname = usePathname();
 
@@ -68,6 +64,7 @@ export default function HeaderAuth() {
                 }
 
                 setUser(currentUser);
+                publish?.(currentUser);
 
                 // Lên lịch refresh trước khi token hết hạn.
                 scheduleRefresh(accessExpiresAt);
@@ -81,9 +78,11 @@ export default function HeaderAuth() {
                     error.response?.status === 401
                 ) {
                     setUser(null);
+                    publish?.(null);
                     return;
                 }
 
+                publish?.(null);
                 setError(
                     getApiErrorMessage(
                         error,
@@ -156,7 +155,7 @@ export default function HeaderAuth() {
                 handleVisibilityChange,
             );
         };
-    }, [pathname]);
+    }, [pathname, publish]);
 
 
     async function handleLogout() {
@@ -169,6 +168,7 @@ export default function HeaderAuth() {
             await apiClient.post("/api/logout");
 
             setUser(null);
+            publish?.(null);
 
             if (menuRef.current) {
                 menuRef.current.open = false;
@@ -247,6 +247,11 @@ export default function HeaderAuth() {
                 <p className="mt-1 truncate text-xs text-slate-500">
                     {user.email}
                 </p>
+
+                <Link href="/profile" onClick={() => { if (menuRef.current) menuRef.current.open = false; }}
+                    className="mt-3 block rounded-lg px-3 py-2 text-sm font-medium text-[#5143EF] hover:bg-violet-50">
+                    Trang cá nhân
+                </Link>
 
                 {user.role === "admin" && (
                     <Link

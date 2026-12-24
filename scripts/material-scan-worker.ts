@@ -14,7 +14,7 @@
  * Bảo mật:
  * - Scan và promotion sử dụng token/lease riêng.
  * - Không cấp quyền tải tài liệu trực tiếp.
- * - Không tự động xóa staging.
+ * - Xóa PowerPoint tạm sau khi chuyển và lưu PDF thành công.
  * - Không ghi nội dung file vào log.
  *
  * Chỉ chạy trên môi trường Worker riêng.

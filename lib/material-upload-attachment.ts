@@ -10,7 +10,7 @@ import MaterialModel from "@/src/models/Material";
 
 // Giữ nhận diện original cũ cho detach, nhưng không attach mới.
 const KEY_PATTERN = /^materials\/(?:original|verified)\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(?:pdf|doc|docx|ppt|pptx)$/i;
-const VERIFIED_KEY_PATTERN = /^materials\/verified\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(?:pdf|doc|docx|ppt|pptx)$/i;
+const VERIFIED_KEY_PATTERN = /^materials\/verified\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(?:pdf|doc|docx)$/i;
 
 export function isMaterialObjectKey(value: string | null): value is string {
     return typeof value === "string" && KEY_PATTERN.test(value);

@@ -6,7 +6,7 @@ import type { MaterialTypeFilter } from "@/data/materials";
 export const metadata: Metadata = {
   title: "Thư viện tài liệu | Alice In Teachingland",
   description:
-    "Khám phá tài liệu học tiếng Anh và tiếng Pháp dưới định dạng Word, PDF và PowerPoint.",
+    "Khám phá tài liệu học tiếng Anh và tiếng Pháp dưới định dạng Word và PDF.",
 };
 
 interface MaterialPageProps {
@@ -27,8 +27,7 @@ export default async function MaterialPage({
 
   if (
     params.type === "word" ||
-    params.type === "pdf" ||
-    params.type === "powerpoint"
+    params.type === "pdf"
   ) {
     type = params.type;
   }

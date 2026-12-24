@@ -1,0 +1,145 @@
+/* =========================================
+   FC-03: FLOATING FLASHCARD
+   Chuyển động mô phỏng thuyền trên mặt nước
+   ========================================= */
+
+.boat {
+  position: relative;
+  width: 84%;
+  animation: drift 4.8s ease-in-out infinite;
+}
+
+/* Các bài chẵn nằm lệch về bên phải */
+.boat:nth-child(even) {
+  align-self: flex-end;
+}
+
+/* =========================================
+   Hiệu ứng mặt nước dưới thuyền
+   Hai lớp sóng chuyển động độc lập
+   ========================================= */
+
+.boat::before,
+.boat::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+
+  background-repeat: repeat-x;
+  background-size: 100px 12px;
+
+  /* Làm mờ hai đầu sóng */
+  mask-image: linear-gradient(to right,
+      transparent,
+      black 20%,
+      black 80%,
+      transparent);
+}
+
+/* Lớp sóng thứ nhất */
+.boat::before {
+  left: 5%;
+  bottom: -14px;
+
+  width: 90%;
+  height: 12px;
+
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100' height='12' viewBox='0 0 100 12'%3E%3Cpath d='M0 6 Q12.5 0 25 6 T50 6 T75 6 T100 6' fill='none' stroke='%2393C5FD' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E");
+
+  animation: waveForward 6s linear infinite;
+}
+
+/* Lớp sóng thứ hai */
+.boat::after {
+  left: 15%;
+  bottom: -21px;
+
+  width: 70%;
+  height: 12px;
+  opacity: 0.55;
+
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100' height='12' viewBox='0 0 100 12'%3E%3Cpath d='M0 6 Q12.5 1 25 6 T50 6 T75 6 T100 6' fill='none' stroke='%23A5B4FC' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E");
+
+  animation: waveBackward 8s linear infinite;
+}
+
+/* Dừng chuyển động khi người dùng tương tác */
+.boat:is(:hover, :focus-visible) {
+  animation-play-state: paused;
+  z-index: 1;
+}
+
+/* Phóng to phần nội dung thẻ */
+.boat:is(:hover, :focus-visible)>span {
+  transform: translateY(-3px) scale(1.06);
+  border-color: #9387fc;
+}
+
+/* Mô phỏng chuyển động lên xuống và nghiêng nhẹ */
+@keyframes drift {
+
+  0%,
+  100% {
+    transform: translateY(-3px) rotate(-0.7deg);
+  }
+
+  50% {
+    transform: translateY(4px) rotate(0.7deg);
+  }
+}
+
+/* Hỗ trợ người dùng hạn chế chuyển động */
+@media (prefers-reduced-motion: reduce) {
+  .boat {
+    animation: none;
+  }
+
+  .boat:is(:hover, :focus-visible)>span {
+    transform: none;
+  }
+}
+
+/* Sóng trôi từ trái sang phải */
+@keyframes waveForward {
+  from {
+    background-position: 0 0;
+  }
+
+  to {
+    background-position: 100px 0;
+  }
+}
+
+/* Sóng trôi từ phải sang trái */
+@keyframes waveBackward {
+  from {
+    background-position: 100px 0;
+  }
+
+  to {
+    background-position: 0 0;
+  }
+}
+
+.dividerStar {
+  animation: floatStar 3s ease-in-out infinite;
+}
+
+@keyframes floatStar {
+  0%, 100% {
+    transform: translateY(3px) rotate(-8deg);
+  }
+
+  50% {
+    transform: translateY(-3px) rotate(8deg);
+  }
+}
+
+/* Hỗ trợ người dùng hạn chế chuyển động */
+@media (prefers-reduced-motion: reduce) {
+  .dividerStar,
+  .boat::before,
+  .boat::after {
+    animation: none;
+  }
+}

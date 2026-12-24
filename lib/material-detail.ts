@@ -14,6 +14,7 @@ export async function getPublishedMaterialById(
     const row = await MaterialModel.findOne({
         id,
         status: "published",
+        type: { $in: ["word", "pdf"] },
     })
         .select("-_id -__v")
         .lean();
@@ -29,8 +30,6 @@ export async function getPublishedMaterialById(
         level: row.level,
         collection: row.collection,
         updatedAt: row.updatedAt,
-        // Object key của PDF Preview được chuyển đổi từ PowerPoint
-        previewKey: row.previewKey ?? null,
         downloadUrl: row.downloadUrl ?? null,
         status: row.status,
         showOnHome: row.showOnHome,
@@ -46,6 +45,7 @@ export async function getRelatedMaterials(
     const rows = await MaterialModel.find({
         id: { $ne: material.id },
         status: "published",
+        type: { $in: ["word", "pdf"] },
         language: material.language,
     })
         .sort({ updatedAt: -1 })
@@ -65,7 +65,5 @@ export async function getRelatedMaterials(
         downloadUrl: row.downloadUrl ?? null,
         status: row.status,
         showOnHome: row.showOnHome,
-        // Trả về object key của PDF Preview
-        previewKey: row.previewKey ?? null,
     }));
 }

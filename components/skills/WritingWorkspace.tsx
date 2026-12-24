@@ -1,5 +1,7 @@
 "use client";
 
+import { SaveButton, useProgress } from "@/components/profile/library";
+
 import Link from "next/link";
 import { useEffect, useState, type FormEvent } from "react";
 import { writingRequest } from "@/lib/writing/client-api";
@@ -143,18 +145,24 @@ function WritingWorkspaceSession({ id }: { id: string }) {
     }
   }
 
+  useProgress("writing", id, draftStatus === "saved" || revision ? prompt?.title ?? "" : "",
+    0, 0, "", !text.trim() || !!revision);
+
   if (!prompt) return error ? <p role="alert" className="text-rose-700">{error}</p> : <p role="status">Đang tải đề bài…</p>;
   const words = Array.from(new Intl.Segmenter(prompt.language, { granularity: "word" }).segment(text))
     .filter(({ isWordLike }) => isWordLike).length;
 
   return <div className="mx-auto max-w-7xl p-4 space-y-5">
-    <Link className="text-sm font-medium text-violet-700 hover:underline" href="/skills/writing"
-      onNavigate={(event) => {
-        if (hasUnsavedDraft()) {
-          event.preventDefault();
-          void save();
-        }
-      }}>← Danh sách đề</Link>
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <Link className="text-sm font-medium text-violet-700 hover:underline" href="/skills/writing"
+        onNavigate={(event) => {
+          if (hasUnsavedDraft()) {
+            event.preventDefault();
+            void save();
+          }
+        }}>← Danh sách đề</Link>
+      <SaveButton item={{ kind: "writing", id, title: prompt.title }} />
+    </div>
     <header className="mt-4 space-y-2">
       <p className="whitespace-pre-wrap text-slate-700">{prompt.instructions}</p>
       {prompt.wordLimit && <p className="text-sm text-slate-600">{prompt.wordLimit.min}–{prompt.wordLimit.max} từ</p>}

@@ -1,5 +1,7 @@
 "use client";
 
+import { SaveButton, useProgress } from "@/components/profile/library";
+
 import { useEffect, useState, useRef } from "react";
 import {
     ArrowLeft,
@@ -24,7 +26,7 @@ import { createPortal } from "react-dom";
 
 import { tokenizeReadingText } from "@/lib/reading/normalizer";
 import { SentenceReader } from "@/components/skills/reading/SentenceReader";
-import { useDetailSelection } from "@/components/skills/use-detail-selection";
+import { useDetailSelection, useResumePosition } from "@/components/skills/use-detail-selection";
 
 type Language = "en" | "fr";
 type ReadingKind = "passage" | "book";
@@ -455,7 +457,9 @@ function ReadingDetail({
     item: ReadingItem;
     onBack: () => void;
 }) {
-    const [chapterIndex, setChapterIndex] = useState(0);
+    const resume = useResumePosition(item.chapters.length);
+    const [chapterIndex, setChapterIndex] = useState(resume.index);
+    useProgress("reading", item.id, item.title, chapterIndex, item.chapters.length);
     const [mode, setMode] = useState<"read" | "highlight" | "cloze">("read");
     const [historySlot, setHistorySlot] = useState<HTMLDivElement | null>(null);
 
@@ -591,14 +595,17 @@ function ReadingDetail({
                         {/* <p className="mb-2 text-sm font-semibold text-violet-700">
                         {languages[item.language]} · {item.level} · {isBook ? "Sách" : "Đoạn văn"}
                     </p> */}
-                        <button
-                            type="button"
-                            onClick={onBack}
-                            className="mr-4 inline-flex items-center gap-2 text-sm font-semibold text-violet-700 hover:underline"
-                        >
-                            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-                            Tất cả bài đọc
-                        </button>
+                        <div className="mb-3 flex items-center justify-between gap-3">
+                            <button
+                                type="button"
+                                onClick={onBack}
+                                className="mr-4 inline-flex items-center gap-2 text-sm font-semibold text-violet-700 hover:underline"
+                            >
+                                <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                                Tất cả bài đọc
+                            </button>
+                            <SaveButton compact item={{ kind: "reading", id: item.id, title: item.title }} />
+                        </div>
                         <h1
                             id="reading-title"
                             lang={item.language}

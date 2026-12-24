@@ -57,3 +57,12 @@ test("downloads accept verified and legacy original keys but reject staging keys
         false
     );
 });
+
+test("PowerPoint files cannot be attached or downloaded as published materials", () => {
+    for (const extension of ["ppt", "pptx"]) {
+        const downloadUrl = `materials/verified/123e4567-e89b-12d3-a456-426614174000.${extension}`;
+        assert.equal(isDownloadableMaterialKey(downloadUrl), false);
+        assert.equal(parseMaterial({ ...baseMaterial, downloadUrl }), null);
+        assert.equal(parseMaterial({ ...baseMaterial, type: "powerpoint", downloadUrl: null }), null);
+    }
+});

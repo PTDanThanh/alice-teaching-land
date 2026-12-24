@@ -11,7 +11,6 @@ import {
     FileText,
     GraduationCap,
     Languages,
-    Presentation,
 } from "lucide-react";
 
 import DocxPreview from "@/components/materials/docx-preview";
@@ -52,7 +51,7 @@ export default async function MaterialDetailPage({
 
     const relatedMaterials = await getRelatedMaterials(material);
     const format = materialFormats[material.type];
-    const Icon = material.type === "powerpoint" ? Presentation : FileText;
+    const Icon = FileText;
     const languageName = material.language === "en" ? "Tiếng Anh" : "Tiếng Pháp";
     const backUrl = `/materials?language=${material.language}&type=${material.type}`;
 
@@ -67,15 +66,6 @@ export default async function MaterialDetailPage({
 
     const isPdf = material.downloadUrl?.toLowerCase().endsWith(".pdf") ?? false;
     const isDocx = material.downloadUrl?.toLowerCase().endsWith(".docx") ?? false;
-
-    // Kiểm tra định dạng PowerPoint
-    const isPowerPoint = material.type === "powerpoint";
-
-    // Chỉ hiển thị iframe khi đã có PDF Preview
-    const powerpointPreviewUrl =
-        isPowerPoint && material.previewKey
-            ? `/api/materials/${encodeURIComponent(material.id)}/powerpoint`
-            : null;
 
     return (
         <main className="min-h-screen bg-white">
@@ -248,14 +238,6 @@ export default async function MaterialDetailPage({
                     ) : isDocx ? (
                         // DOCX: hiển thị nội dung Word
                         <DocxPreview materialId={material.id} />
-                    ) : powerpointPreviewUrl ? (
-                        // PowerPoint Preview: sử dụng bản PDF chuyển đổi
-                        <iframe
-                            src={powerpointPreviewUrl}
-                            title={`Xem trước PowerPoint: ${material.title}`}
-                            className="h-[80dvh] min-h-[500px] w-full border-0 md:h-[100dvh] lg:h-[110dvh]"
-                            loading="lazy"
-                        />
                     ) : (
 
 
