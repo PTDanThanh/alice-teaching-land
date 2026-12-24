@@ -38,7 +38,6 @@ const languages: MaterialLanguage[] = ["en", "fr"];
 const formats: MaterialFormat[] = [
     "word",
     "pdf",
-    "powerpoint",
 ];
 
 const levels: MaterialLevel[] = [
@@ -127,7 +126,7 @@ export function parseMaterial(
 
     // Kiểm tra object key được tạo bởi hệ thống upload R2
     const R2_MATERIAL_KEY_PATTERN =
-        /^materials\/(?:original|verified)\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(pdf|doc|docx|ppt|pptx)$/i;
+        /^materials\/(?:original|verified)\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(pdf|doc|docx)$/i;
 
     if (
         downloadUrl &&
@@ -144,8 +143,6 @@ export function parseMaterial(
             pdf: "pdf",
             doc: "word",
             docx: "word",
-            ppt: "powerpoint",
-            pptx: "powerpoint",
         };
 
         if (!extension || expectedType[extension] !== x.type) {

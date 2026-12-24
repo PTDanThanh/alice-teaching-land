@@ -32,7 +32,7 @@ export const MAX_MATERIAL_FILE_SIZE = 20 * 1024 * 1024;
 const MATERIAL_KEY_PATTERN =
     /^materials\/(?:staging|verified|original|preview)\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(?:pdf|doc|docx|ppt|pptx)$/i;
 const MATERIAL_FILE_KEY_PATTERN =
-    /^materials\/(?:original|verified)\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(?:pdf|doc|docx|ppt|pptx)$/i;
+    /^materials\/(?:original|verified)\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(?:pdf|doc|docx)$/i;
 
 
 // =====================================================
@@ -86,16 +86,6 @@ export function createMaterialVerifiedKey(
     return `materials/verified/${randomUUID()}${normalizedExtension}`;
 }
 
-
-// =====================================================
-// TẠO OBJECT KEY CHO POWERPOINT PDF PREVIEW
-// =====================================================
-
-// Mỗi lần chuyển đổi PowerPoint sẽ tạo một PDF Preview mới.
-// Không ghi đè PDF cũ để tránh xung đột khi cập nhật tài liệu.
-export function createPowerPointPreviewKey(): string {
-    return `materials/preview/${randomUUID()}.pdf`;
-}
 
 // Kiểm tra định dạng object key
 export function isValidMaterialKey(key: string): boolean {
@@ -173,36 +163,6 @@ function assertMaterialKey(key: string): void {
 // 3. UPLOAD FILE LÊN R2
 // =====================================================
 
-// Upload trực tiếp từ backend lên R2.
-// Hàm này hữu ích cho file PDF preview được tạo bởi worker.
-// Với file gốc, frontend sẽ dùng Presigned PUT URL.
-export async function uploadMaterialObject(
-    key: string,
-    buffer: Buffer,
-    contentType: string
-): Promise<string> {
-    assertMaterialKey(key);
-
-    if (
-        buffer.length === 0 ||
-        buffer.length > MAX_MATERIAL_FILE_SIZE
-    ) {
-        throw new Error("Dung lượng file không hợp lệ.");
-    }
-
-    await getR2Client().send(
-        new PutObjectCommand({
-            Bucket: getR2Bucket(),
-            Key: key,
-            Body: buffer,
-            ContentType: contentType,
-            CacheControl: "private, no-store",
-        })
-    );
-
-    return key;
-}
-
 /**
  * BƯỚC 11A:
  * Ghi Buffer vào vùng Verified trên Cloudflare R2.
@@ -226,7 +186,7 @@ export async function uploadVerifiedMaterialObject(
     assertMaterialKey(key);
 
     // 2. Chỉ cho phép ghi vào vùng Verified.
-    if (!key.startsWith("materials/verified/")) {
+    if (!key.startsWith("materials/verified/") || !isDownloadableMaterialKey(key)) {
         throw new Error("MATERIAL_NOT_VERIFIED_KEY");
     }
 

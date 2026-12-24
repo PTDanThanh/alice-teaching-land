@@ -19,11 +19,13 @@ export async function GET(request: NextRequest) {
     // Điều kiện lọc
     const filter = {
       status: "published" as const,
+      type: { $in: ["word", "pdf"] as const },
       ...(homeOnly ? { showOnHome: true } : {}),
     };
 
     // Lấy dữ liệu từ MongoDB
     const rows = await MaterialModel.find(filter)
+      .select("-previewKey")
       .sort({ updatedAt: -1 })
       .lean();
 

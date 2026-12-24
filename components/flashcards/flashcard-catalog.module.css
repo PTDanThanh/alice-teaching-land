@@ -1,0 +1,42 @@
+.left {
+  rotate: -12deg;
+  --phase: -1.4s;
+}
+
+.right {
+  rotate: 12deg;
+  --phase: -2.8s;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .deck > div {
+    animation: floatCard 4.2s ease-in-out var(--phase, 0s) infinite;
+    transition: translate 450ms ease, rotate 450ms ease, scale 450ms ease;
+  }
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .deck:hover .left {
+    translate: -16px 0;
+    rotate: -18deg;
+  }
+
+  .deck:hover .right {
+    translate: 16px 0;
+    rotate: 18deg;
+  }
+
+  .deck:hover .center {
+    translate: 0 -8px;
+    scale: 1.05;
+  }
+}
+
+@keyframes floatCard {
+  0%, 100% {
+    transform: translateY(3px);
+  }
+  50% {
+    transform: translateY(-5px);
+  }
+}

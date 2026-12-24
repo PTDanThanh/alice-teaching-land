@@ -9,11 +9,13 @@ import {
     HeadObjectCommand,
 } from "@aws-sdk/client-s3";
 
+import { convertPowerPointToPdf } from "@/lib/powerpoint-converter";
 import MaterialUpload from "@/src/models/materialUpload";
 
 import {
     MAX_MATERIAL_FILE_SIZE,
     createMaterialVerifiedKey,
+    deleteMaterialObject,
     getR2Bucket,
     getR2Client,
     isValidMaterialKey,
@@ -48,6 +50,7 @@ export type MaterialPromotionJob = {
     id: string;
     stagingKey: string;
     verifiedKey: string;
+    promotionChecksum?: string | null;
     originalName: string;
     fileSize: number;
     fileChecksum: string;
@@ -245,6 +248,7 @@ export async function claimPendingMaterialPromotionJob(
     return {
         id: String(upload._id),
         stagingKey: upload.objectKey,
+        promotionChecksum: upload.promotionChecksum,
         verifiedKey: upload.promotionVerifiedKey ?? "",
         originalName: upload.originalName,
         fileSize: upload.fileSize,
@@ -344,6 +348,8 @@ export async function promoteCleanMaterialUpload(
     }
 
     // 4. Chọn một verified key ổn định cho các lần retry.
+    const convert = extension === ".ppt" || extension === ".pptx";
+    const outputExtension = convert ? ".pdf" : extension;
     let verifiedKey = job.verifiedKey;
 
     if (verifiedKey) {
@@ -351,13 +357,13 @@ export async function promoteCleanMaterialUpload(
 
         if (
             path.extname(verifiedKey).toLowerCase() !==
-            extension
+            outputExtension
         ) {
             throw new Error("PROMOTION_KEY_MISMATCH");
         }
     } else {
         const candidateKey =
-            createMaterialVerifiedKey(extension);
+            createMaterialVerifiedKey(outputExtension);
 
         // Ghi key dự kiến vào MongoDB trước khi ghi R2.
         // Chỉ Worker đang sở hữu lease được thực hiện.
@@ -407,31 +413,39 @@ export async function promoteCleanMaterialUpload(
         verifiedKey
     );
 
+    // LibreOffice có thể tạo PDF khác nhau giữa các lần chạy.
+    // Lưu checksum trước khi PUT để xác minh lại nếu worker bị gián đoạn.
+    let outputChecksum = convert ? job.promotionChecksum : checksum;
     if (!exists) {
-        // Hàm upload phải dùng conditional PUT
-        // để từ chối ghi đè object đã tồn tại.
-        await uploadVerifiedMaterialObject(
-            verifiedKey,
-            content,
-            contentType
-        );
+        const output = convert
+            ? await convertPowerPointToPdf(content, extension)
+            : content;
+        if (convert) {
+            outputChecksum = calculateMaterialChecksum(output);
+            const saved = await MaterialUpload.updateOne(
+                {
+                    _id: job.id,
+                    promotionToken: job.promotionToken,
+                    promotionVerifiedKey: verifiedKey,
+                    promotionLeaseExpiresAt: { $gt: new Date() },
+                    cleanupStatus: "pending",
+                },
+                { $set: { promotionChecksum: outputChecksum } }
+            );
+            if (!saved.matchedCount) return { outcome: "stale", verifiedKey: null };
+        }
+        await uploadVerifiedMaterialObject(verifiedKey, output, CONTENT_TYPES[outputExtension]);
     }
 
-    // 7. Xác minh nội dung Verified.
-    const verifiedContent = await readVerifiedObject(
-        verifiedKey
-    );
-
+    const verifiedContent = await readVerifiedObject(verifiedKey);
     if (
-        verifiedContent.length !== content.length ||
-        calculateMaterialChecksum(verifiedContent)
-            .toLowerCase() !== checksum.toLowerCase()
+        !outputChecksum ||
+        calculateMaterialChecksum(verifiedContent) !== outputChecksum ||
+        !validateMaterialFileSignature(verifiedContent, verifiedKey).valid
     ) {
         throw new Error("PROMOTION_VERIFIED_MISMATCH");
     }
 
-    // 8. Atomic commit: chỉ Worker còn lease
-    // mới được đổi objectKey và hoàn tất promotion.
     const now = new Date();
 
     const updated = await MaterialUpload.findOneAndUpdate(
@@ -452,6 +466,12 @@ export async function promoteCleanMaterialUpload(
         {
             $set: {
                 objectKey: verifiedKey,
+                ...(convert ? {
+                    originalName: job.originalName.replace(/\.pptx?$/i, ".pdf"),
+                    contentType: CONTENT_TYPES[".pdf"],
+                    fileSize: verifiedContent.length,
+                    fileChecksum: outputChecksum,
+                } : {}),
                 promotionStatus: "completed",
                 promotedAt: now,
             },
@@ -473,7 +493,15 @@ export async function promoteCleanMaterialUpload(
         };
     }
 
-    // Không xóa staging tại đây.
+    // Chỉ xóa bản trình chiếu tạm sau khi đã lưu PDF thành công.
+    if (convert) {
+        try {
+            await deleteMaterialObject(job.stagingKey);
+        } catch (error) {
+            console.error("[Materials] Không thể xóa PowerPoint tạm", job.id, error);
+        }
+    }
+
     return {
         outcome: "promoted",
         verifiedKey,

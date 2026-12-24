@@ -1,5 +1,7 @@
 "use client";
 
+import { SaveButton, useProgress } from "@/components/profile/library";
+
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ChevronLeft,
@@ -13,7 +15,7 @@ import { createPortal } from "react-dom";
 
 import PronunciationCard from "@/components/skills/pronunciation-card";
 import type { PronunciationDetail } from "@/lib/skills/pronunciation-detail";
-import { useDetailSelection } from "./use-detail-selection";
+import { useDetailSelection, useResumePosition } from "./use-detail-selection";
 type Language = "en" | "fr";
 type Level = "A1" | "A2" | "B1" | "B2" | "C1" | "C2";
 
@@ -434,7 +436,6 @@ function SpeakingRoom({
   topic: SpeakingTopic;
   onBack: () => void;
 }) {
-  const [sentenceIndex, setSentenceIndex] = useState(0);
   const sampleAudio = useRef<HTMLAudioElement>(null);
   const [microphoneSlot, setMicrophoneSlot] = useState<HTMLSpanElement | null>(null);
 
@@ -446,7 +447,13 @@ function SpeakingRoom({
   );
 
   const totalSentences = sentences.length;
-  const activeSentence = sentences[sentenceIndex];
+  const resume = useResumePosition(totalSentences);
+  const [sentenceIndex, setSentenceIndex] = useState(resume.index);
+  useProgress("speaking", topic.id, topic.title, sentenceIndex, totalSentences);
+  const resumedSentence = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (resume.index > 0) resumedSentence.current?.scrollIntoView({ block: "center" });
+  }, [resume.index]);
 
   function stopSampleAudio() {
     if (!sampleAudio.current) return;
@@ -465,14 +472,17 @@ function SpeakingRoom({
     <section className="overflow-hidden rounded-3xl border border-violet-100 bg-white shadow-sm">
       {/* Header */}
       <header className="border-b border-slate-100 px-5 py-5 sm:px-7">
-        <button
-          type="button"
-          onClick={onBack}
-          className="inline-flex items-center gap-1.5 text-sm font-semibold text-violet-700 hover:text-violet-900"
-        >
-          <ChevronLeft className="h-4 w-4" />
-          Tất cả chủ đề
-        </button>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <button
+            type="button"
+            onClick={onBack}
+            className="inline-flex items-center gap-1.5 text-sm font-semibold text-violet-700 hover:text-violet-900"
+          >
+            <ChevronLeft className="h-4 w-4" />
+            Tất cả chủ đề
+          </button>
+          <SaveButton item={{ kind: "speaking", id: topic.id, title: topic.title }} />
+        </div>
 
         <div className="mt-6 flex flex-wrap items-start justify-between gap-3">
           <div>
@@ -528,6 +538,7 @@ function SpeakingRoom({
                       return (
                         <div
                           key={sentence.id}
+                          ref={index === resume.index ? resumedSentence : undefined}
                           className="
     grid min-w-0 grid-cols-1 gap-3
     lg:has-[[data-recorded=true]]:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]

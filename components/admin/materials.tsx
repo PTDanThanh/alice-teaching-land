@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
     FileText,
-    Presentation,
     Search,
     Trash2,
     RotateCcw,
@@ -35,7 +34,6 @@ const PAGE_SIZE = 10;
 const typeLabels: Record<MaterialFormat, string> = {
     word: "Word",
     pdf: "PDF",
-    powerpoint: "PowerPoint",
 };
 
 const langLabels: Record<Row["language"], string> = {
@@ -93,7 +91,7 @@ function getMaterialTypeFromFile(
     }
 
     if (extension === "ppt" || extension === "pptx") {
-        return "powerpoint";
+        return "pdf";
     }
 
     throw new Error("Định dạng tài liệu không được hỗ trợ.");
@@ -124,7 +122,7 @@ type UploadStatus = {
     };
 };
 const VERIFIED_KEY_PATTERN =
-    /^materials\/verified\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(pdf|doc|docx|ppt|pptx)$/i;
+    /^materials\/verified\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(pdf|doc|docx)$/i;
 
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
@@ -665,7 +663,7 @@ export default function MaterialsAdmin({
                             />
                         </label>
 
-                        {/* Lọc theo loại tài liệu
+                        {/* Lọc theo loại tài liệu */}
                         <label className="w-40 shrink-0">
                             <span className="mb-1 block text-xs font-semibold text-slate-500">
                                 Lọc theo loại tài liệu
@@ -684,34 +682,6 @@ export default function MaterialsAdmin({
                                 <option value="all">Tất cả loại tài liệu</option>
                                 <option value="pdf">PDF</option>
                                 <option value="word">Word</option>
-                                <option value="powerpoint">PowerPoint</option>
-                            </select>
-                        </label> */}
-
-                        {/* Loại tài liệu */}
-                        <label className="w-40 shrink-0">
-                            <span className="mb-1 block text-xs font-semibold text-slate-500">
-                                Loại tài liệu
-                            </span>
-
-                            <select
-                                value={editing?.type ?? "pdf"} //Không truy cập trực tiếp editing.type khi editing có thể là null.
-                                disabled={selectedFile !== null}
-                                onChange={(event) => {
-                                    setEditing((current) =>
-                                        current
-                                            ? {
-                                                ...current,
-                                                type: event.target.value as Row["type"],
-                                            }
-                                            : null
-                                    );
-                                }}
-                                className={selectClass}
-                            >
-                                <option value="pdf">PDF</option>
-                                <option value="word">Word</option>
-                                <option value="powerpoint">PowerPoint</option>
                             </select>
                         </label>
 
@@ -816,7 +786,7 @@ export default function MaterialsAdmin({
                             </thead>
                             <tbody className="divide-y divide-slate-100">
                                 {visible.map((item) => {
-                                    const Icon = item.type === "powerpoint" ? Presentation : FileText;
+                                    const Icon = FileText;
                                     return (
                                         <tr
                                             key={item.id}
@@ -845,7 +815,7 @@ export default function MaterialsAdmin({
                                             <td className="whitespace-nowrap px-5 py-4 text-slate-600">
                                                 {new Date(item.updatedAt).toLocaleString("vi-VN")}
                                             </td>
-                                            <td className="px-5 py-4"><span className="rounded-lg bg-slate-100 px-2.5 py-1 font-semibold">{typeLabels[item.type]}</span></td>
+                                            <td className="px-5 py-4"><span className="rounded-lg bg-slate-100 px-2.5 py-1 font-semibold">{typeLabels[item.type] ?? "Cần tải lại tệp"}</span></td>
                                             <td className="px-5 py-4">{langLabels[item.language]}</td>
                                             <td className="px-5 py-4">
                                                 <span className={`rounded-full px-3 py-1 text-xs font-bold ${item.status === "published" ? "bg-emerald-100 text-emerald-700" : "bg-amber-100 text-amber-700"}`}>
@@ -969,8 +939,10 @@ export default function MaterialsAdmin({
                                             confirming: "Đang xác nhận file...",
                                             scan_pending: "Đang chờ quét virus...",
                                             scanning: "Đang quét virus bằng ClamAV...",
-                                            promotion_pending: "Đang chờ Promotion...",
-                                            promoting: "Đang chuyển file sang verified...",
+                                            promotion_pending: "Đang chờ xử lý tệp...",
+                                            promoting: selectedFile && /\.pptx?$/i.test(selectedFile.name)
+                                                ? "Đang chuyển PowerPoint sang PDF..."
+                                                : "Đang xác minh tệp...",
                                             ready: "File đã sẵn sàng.",
                                             infected: "Phát hiện file không an toàn.",
                                             failed: "Xử lý file thất bại.",
@@ -1048,19 +1020,10 @@ export default function MaterialsAdmin({
                                             return;
                                         }
 
-                                        // Xác định loại tài liệu
-                                        const extension = file.name.split(".").pop()?.toLowerCase();
-
-                                        const materialType =
-                                            extension === "pdf"
-                                                ? "pdf"
-                                                : extension === "doc" || extension === "docx"
-                                                    ? "word"
-                                                    : extension === "ppt" || extension === "pptx"
-                                                        ? "powerpoint"
-                                                        : null;
-
-                                        if (!materialType) {
+                                        let materialType: MaterialFormat;
+                                        try {
+                                            materialType = getMaterialTypeFromFile(file);
+                                        } catch {
                                             alert("Định dạng tệp không được hỗ trợ.");
                                             event.target.value = "";
                                             return;
@@ -1087,7 +1050,7 @@ export default function MaterialsAdmin({
                                 />
 
                                 <p className="mt-2 text-xs text-slate-500">
-                                    Hỗ trợ PDF, DOC, DOCX, PPT, PPTX. Tối đa 20MB.
+                                    Hỗ trợ PDF, DOC, DOCX, PPT, PPTX (tối đa 20 MB). PowerPoint sẽ tự động chuyển thành PDF trước khi lưu.
                                 </p>
                             </label>
 
@@ -1100,10 +1063,9 @@ export default function MaterialsAdmin({
                             </label>
                             <label>
                                 <span className="mb-1 block text-sm font-semibold">Loại tài liệu</span>
-                                <select value={editing.type} onChange={(event) => setEditing({ ...editing, type: event.target.value as Row["type"] })} className={selectClass}>
+                                <select disabled={Boolean(selectedFile)} value={editing.type} onChange={(event) => setEditing({ ...editing, type: event.target.value as Row["type"] })} className={selectClass}>
                                     <option value="pdf">PDF</option>
                                     <option value="word">Word</option>
-                                    <option value="powerpoint">PowerPoint</option>
                                 </select>
                             </label>
                             <label>

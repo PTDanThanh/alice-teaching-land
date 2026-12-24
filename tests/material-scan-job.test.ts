@@ -25,6 +25,7 @@ type TestUpload = {
     contentType: string;
     fileSize: number;
     status: "pending" | "confirmed" | "attached";
+    cleanupStatus: "pending";
     scanStatus: "pending" | "scanning" | "clean" | "infected" | "failed";
     scanAttempts?: number;
     workerToken?: string | null;
@@ -162,6 +163,7 @@ function addUpload(
         contentType: "application/pdf",
         fileSize: fileContent.length,
         status: "confirmed",
+        cleanupStatus: "pending",
         scanStatus: "pending",
         scanAttempts: 0,
         createdAt: new Date(),

@@ -115,7 +115,6 @@ export async function PUT(
               ...parsed,
 
               // Chỉ reset previewKey khi file gốc thay đổi.
-              // previewKey sẽ được worker cập nhật sau khi chuyển đổi thành công.
               ...(fileChanged ? { previewKey: null } : {}),
 
               updatedAt: new Date().toISOString(),

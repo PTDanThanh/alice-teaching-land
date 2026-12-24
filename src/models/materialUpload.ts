@@ -205,6 +205,7 @@ const materialUploadSchema = new Schema(
       type: String,
       default: null,
     },
+    promotionChecksum: { type: String, default: null },
     promotionVerifiedKey: {
       type: String,
       default: null,

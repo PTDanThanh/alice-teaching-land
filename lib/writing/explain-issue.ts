@@ -19,7 +19,7 @@ const writingExplanationInstructions = [
 
 export async function explainWritingIssue(
   issue: Issue,
-  generate: (input: ExplanationInput) => Promise<unknown>,
+generate: (input: ExplanationInput) => Promise<unknown>,
 ) {
   let references: ExplanationInput["references"] = [];
   let retrievalStatus: "found" | "empty" | "unavailable" = "empty";

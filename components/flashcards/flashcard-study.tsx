@@ -1,8 +1,12 @@
 
 "use client";
 
+import { SaveButton, useProgress } from "@/components/profile/library";
+
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import QuizletTest from "@/components/flashcards/quizlet-test";
+import QuizletAccess from "@/components/flashcards/quizlet-access";
 import {
   ArrowLeft,
   BookOpen,
@@ -97,7 +101,8 @@ export default function FlashcardStudy({
       setError("");
       setNotFound(false);
       setSelectedSet(null);
-      setActiveMode("flashcards");
+      const requested = new URLSearchParams(window.location.search).get("mode");
+      setActiveMode(studyModes.find(mode => mode.id === requested)?.id ?? "flashcards");
 
       try {
         const response = await fetch(
@@ -183,6 +188,8 @@ export default function FlashcardStudy({
         true,
       )
       : null;
+
+  useProgress("flashcard", selectedSet?.slug ?? "", selectedSet?.title ?? "", 0, 0, effectiveMode);
 
   const quizletUrl = selectedSet
     ? validateQuizletUrl(selectedSet.quizletUrl)
@@ -293,6 +300,7 @@ export default function FlashcardStudy({
           <span className="rounded-full bg-violet-100 px-3 py-1 text-xs font-semibold text-violet-700">
             {selectedSet.level}
           </span>
+          <SaveButton item={{ kind: "flashcard", id: selectedSet.slug, title: selectedSet.title }} />
         </div>
 
         {/* Hai cột có cùng chiều cao trên desktop */}
@@ -402,21 +410,7 @@ export default function FlashcardStudy({
               
             </div> */}
             {/* Link mở Quizlet trực tiếp */}
-            {quizletUrl && (
-              <div className="border-t border-violet-300 mt-4 flex flex-wrap items-center justify-between gap-4  px-5 py-4">
 
-
-                <a
-                  href={quizletUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 rounded-xl bg-[#5143EF] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#4435DC]"
-                >
-                  Mở trên Quizlet
-                  <ExternalLink className="h-4 w-4" />
-                </a>
-              </div>
-            )}
           </aside>
 
           {/* ================================= */}
@@ -430,7 +424,18 @@ export default function FlashcardStudy({
 
 
             <div className="mt-5 overflow-hidden rounded-3xl border border-violet-100 bg-white p-2 shadow-sm sm:p-4">
-              {embedUrl ? (
+              <QuizletAccess
+                url={selectedSet.quizletUrl}
+                hasEmbed={Boolean(embedUrl)}
+              />
+              {embedUrl && effectiveMode === "test" ? (
+                <QuizletTest
+                  key={embedUrl}
+                  src={embedUrl}
+                  center={activeMode === "test"}
+                  title={`Quizlet — ${selectedSet.title} — Kiểm tra`}
+                />
+              ) : embedUrl ? (
                 <iframe
                   // Đổi key để tải lại iframe khi chuyển chế độ.
                   key={`${effectiveMode}-${embedUrl}`}
@@ -450,8 +455,6 @@ export default function FlashcardStudy({
 
                   <p className="mt-2 max-w-md text-sm text-slate-500">
                     Bộ thẻ này chưa có chế độ nhúng hợp lệ.
-                    Vui lòng liên hệ quản trị viên hoặc mở
-                    trực tiếp trên Quizlet.
                   </p>
                 </div>
               )}

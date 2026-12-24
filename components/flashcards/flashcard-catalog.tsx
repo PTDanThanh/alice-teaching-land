@@ -2,7 +2,9 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import Pagination from "@/components/ui/pagination";
 import Link from "next/link";
+import styles from "./flashcard-catalog.module.css";
 import {
   ArrowRight,
   BookOpen,
@@ -26,11 +28,30 @@ type PublicFlashcardSet = {
   status?: "draft" | "published";
 };
 
+const gridClass = "mt-7 grid grid-rows-[repeat(2,minmax(17rem,auto))] gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4";
+
 export default function FlashcardCatalog() {
   // Bộ thẻ được lấy từ MongoDB thay vì quizletSets.
   const [rows, setRows] = useState<PublicFlashcardSet[]>([]);
   const [language, setLanguage] = useState<Language>("en");
   const [search, setSearch] = useState("");
+
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(8);
+
+  // Hai hàng mỗi trang, đồng bộ với các breakpoint của lưới.
+  useEffect(() => {
+    const queries = ["40rem", "64rem", "80rem"].map(width =>
+      window.matchMedia(`(min-width: ${width})`),
+    );
+    function updatePageSize() {
+      setPageSize(2 * (1 + queries.filter(query => query.matches).length));
+      setPage(1);
+    }
+    updatePageSize();
+    queries.forEach(query => query.addEventListener("change", updatePageSize));
+    return () => queries.forEach(query => query.removeEventListener("change", updatePageSize));
+  }, []);
 
   // Trạng thái tải dữ liệu.
   const [loading, setLoading] = useState(true);
@@ -133,7 +154,10 @@ export default function FlashcardCatalog() {
     });
   }, [rows, language, level, search]);
 
-
+  const totalPages = Math.ceil(sets.length / pageSize);
+  const currentPage = Math.min(page, Math.max(1, totalPages));
+  const start = (currentPage - 1) * pageSize;
+  const visibleSets = sets.slice(start, start + pageSize);
 
   return (
     <main className="min-h-screen bg-white">
@@ -178,71 +202,16 @@ export default function FlashcardCatalog() {
 
           <div
             aria-hidden="true"
-            className="relative flex h-48 w-72 shrink-0 items-center justify-center sm:w-80"
+            className={`${styles.deck} relative flex h-52 w-full max-w-80 items-center justify-center sm:max-w-88`}
           >
-            {/* Card bên trái - nghiêng sang trái */}
-            <div
-              className="
-      absolute left-5 top-7 z-0
-      h-36 w-28 -rotate-12
-      overflow-hidden rounded-2xl
-      border border-violet-200
-      bg-violet-100 shadow-md
-      transition-transform duration-500
-      hover:-rotate-6 hover:-translate-x-2
-    "
-            >
-              {/* Chèn ảnh bên trái tại đây */}
-              <img
-                src="/images/flashcard-left.png"
-                alt=""
-                className="h-full w-full object-cover"
-              />
+            <div className={`${styles.left} absolute left-5 top-7 h-40 w-31 overflow-hidden rounded-2xl border border-violet-200 bg-violet-100 shadow-md`}>
+              <img src="/images/flashcard/flashcard-en.png" alt="" className="h-full w-full object-cover" />
             </div>
-
-            {/* Card bên phải - nghiêng sang phải */}
-            <div
-              className="
-      absolute right-5 top-5 z-10
-      h-36 w-28 rotate-12
-      overflow-hidden rounded-2xl
-      border border-violet-200
-      bg-violet-100 shadow-md
-      transition-transform duration-500
-      hover:rotate-6 hover:translate-x-2
-    "
-            >
-              {/* Chèn ảnh bên phải tại đây */}
-              <img
-                src="/images/flashcard-right.png"
-                alt=""
-                className="h-full w-full object-cover"
-              />
+            <div className={`${styles.right} absolute right-5 top-5 z-10 h-40 w-31 overflow-hidden rounded-2xl border border-violet-200 bg-violet-100 shadow-md`}>
+              <img src="/images/flashcard/flashcard-fr.png" alt="" className="h-full w-full object-cover" />
             </div>
-
-            {/* Card chính ở giữa */}
-            <div
-              className="
-      relative z-20 flex h-36 w-36
-      flex-col items-center justify-center
-      rounded-3xl border border-violet-100
-      bg-white shadow-xl shadow-violet-200/50
-      transition-transform duration-500
-      hover:-translate-y-2
-    "
-            >
-              <Sparkles
-                aria-hidden="true"
-                className="h-7 w-7 text-violet-500"
-              />
-
-              <strong className="mt-2 text-lg text-[#5143EF]">
-                Bonjour
-              </strong>
-
-              <span className="text-xs text-slate-400">
-                Xin chào
-              </span>
+            <div className={`${styles.center} relative z-20 h-40 w-40 overflow-hidden rounded-3xl border border-violet-100 bg-white shadow-xl shadow-violet-200/50`}>
+              <img src="/images/flashcard/flashcard-alice.png" alt="" className="h-full w-full object-cover" />
             </div>
           </div>
         </div>
@@ -264,7 +233,10 @@ export default function FlashcardCatalog() {
               type="search"
               aria-label="Tìm bộ từ vựng"
               value={search}
-              onChange={(event) => setSearch(event.target.value)}
+              onChange={(event) => {
+                setSearch(event.target.value);
+                setPage(1);
+              }}
               placeholder="Tìm tên bộ thẻ, chủ đề, trình độ..."
               className="w-full rounded-2xl border border-violet-100 bg-white py-3.5 pl-12 pr-4 text-sm outline-none focus:border-violet-400 focus:ring-2 focus:ring-violet-100"
             />
@@ -278,7 +250,10 @@ export default function FlashcardCatalog() {
             <select
               id="flashcard-level"
               value={level}
-              onChange={(event) => setLevel(event.target.value)}
+              onChange={(event) => {
+                setLevel(event.target.value);
+                setPage(1);
+              }}
               className="h-12 -ms-4 w-full cursor-pointer rounded-xl border border-violet-100 bg-white px-4 text-sm font-medium text-slate-700 outline-none focus:border-violet-400 focus:ring-2 focus:ring-violet-100"
             >
               <option value="all">Tất cả trình độ</option>
@@ -308,6 +283,7 @@ export default function FlashcardCatalog() {
                 type="button"
                 aria-pressed={language === item.value}
                 onClick={() => {
+                  setPage(1);
                   setLanguage(item.value);
                   setSearch("");
                   setLevel("all"); // Reset bộ lọc trình độ khi đổi ngôn ngữ
@@ -330,21 +306,21 @@ export default function FlashcardCatalog() {
             role="status"
             aria-label="Đang tải danh sách Flashcard"
             aria-busy="true"
-            className="mt-7 grid gap-5 sm:grid-cols-2 lg:grid-cols-3"
+            className={gridClass}
           >
-            {Array.from({ length: 6 }).map((_, index) => (
+            {Array.from({ length: pageSize }).map((_, index) => (
               <div
                 key={index}
                 aria-hidden="true"
-                className="overflow-hidden rounded-3xl border border-violet-100 bg-white shadow-sm"
+                className="overflow-hidden rounded-2xl border border-violet-100 bg-white shadow-sm"
               >
                 {/* Skeleton ảnh đại diện */}
-                <div className="flex h-44 items-center justify-center bg-[#F6F3FF]">
-                  <div className="h-24 w-28 animate-pulse rounded-2xl bg-violet-100 motion-reduce:animate-none" />
+                <div className="flex h-28 items-center justify-center bg-[#F6F3FF]">
+                  <div className="h-16 w-20 animate-pulse rounded-2xl bg-violet-100 motion-reduce:animate-none" />
                 </div>
 
                 {/* Skeleton nội dung */}
-                <div className="space-y-4 p-5">
+                <div className="space-y-2 p-4">
                   {/* Nhãn bộ từ vựng */}
                   <div className="h-3 w-24 animate-pulse rounded bg-slate-100 motion-reduce:animate-none" />
 
@@ -364,7 +340,7 @@ export default function FlashcardCatalog() {
           // Lỗi API: không hiển thị nhầm thành danh sách rỗng.
           <div
             role="alert"
-            className="mt-8 rounded-3xl border border-red-200 bg-red-50 px-6 py-12 text-center"
+            className="mt-8 rounded-2xl border border-red-200 bg-red-50 px-6 py-12 text-center"
           >
             <h3 className="font-bold text-red-700">
               Không thể tải bộ từ vựng
@@ -384,36 +360,36 @@ export default function FlashcardCatalog() {
           </div>
         ) : sets.length > 0 ? (
           // Danh sách card lấy từ MongoDB.
-          <div className="mt-7 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            {sets.map((set, index) => (
+          <div className={gridClass}>
+            {visibleSets.map((set, index) => (
               <Link
                 key={set._id}
                 href={`/flashcards/${encodeURIComponent(set.slug)}`}
-                className="group overflow-hidden rounded-3xl border border-violet-100 bg-white shadow-sm transition hover:-translate-y-1 hover:border-violet-300 hover:shadow-lg hover:shadow-violet-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-500"
+                className="group overflow-hidden rounded-2xl border border-violet-100 bg-white shadow-sm transition hover:-translate-y-1 hover:border-violet-300 hover:shadow-lg hover:shadow-violet-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-500"
               >
-                <div className="relative flex h-44 items-center justify-center overflow-hidden bg-gradient-to-br from-[#EEE9FF] via-[#F9F7FF] to-[#E8F0FF]">
+                <div className="relative flex h-28 items-center justify-center overflow-hidden bg-gradient-to-br from-[#EEE9FF] via-[#F9F7FF] to-[#E8F0FF]">
                   <div className="absolute -left-8 -top-8 h-28 w-28 rounded-full bg-violet-200/50" />
                   <div className="absolute -bottom-10 -right-6 h-32 w-32 rounded-full bg-blue-200/40" />
 
-                  <div className="relative flex h-24 w-28 -rotate-12 items-center justify-center rounded-2xl bg-white/80 shadow-md">
-                    <BookOpen className="h-9 w-9 text-violet-400" />
+                  <div className="relative flex h-16 w-20 -rotate-12 items-center justify-center rounded-2xl bg-white/80 shadow-md">
+                    <BookOpen className="h-7 w-7 text-violet-400" />
                   </div>
 
-                  <div className="relative -ml-5 flex h-28 w-32 rotate-6 items-center justify-center rounded-2xl bg-white shadow-lg">
-                    <Layers3 className="h-11 w-11 text-[#5143EF]" />
+                  <div className="relative -ml-5 flex h-18 w-22 rotate-6 items-center justify-center rounded-2xl bg-white shadow-lg">
+                    <Layers3 className="h-8 w-8 text-[#5143EF]" />
                   </div>
 
-                  <span className="absolute right-4 top-4 rounded-full bg-white px-3 py-1 text-xs font-bold text-violet-600">
+                  <span className="absolute right-3 top-3 rounded-full bg-white px-3 py-1 text-xs font-bold text-violet-600">
                     {set.level}
                   </span>
                 </div>
 
-                <div className="p-5">
+                <div className="p-4">
                   <p className="text-xs font-semibold text-violet-600">
-                    Bộ từ vựng {index + 1}
+                    Bộ từ vựng {start + index + 1}
                   </p>
 
-                  <h3 className="mt-2 line-clamp-2 text-lg font-bold text-slate-900">
+                  <h3 className="mt-2 line-clamp-2 min-h-12 text-base leading-6 font-bold text-slate-900">
                     {set.title}
                   </h3>
 
@@ -437,6 +413,14 @@ export default function FlashcardCatalog() {
               Thử từ khóa khác hoặc chuyển ngôn ngữ.
             </p>
           </div>
+        )}
+        {!loading && !error && totalPages > 0 && (
+          <Pagination
+            className="mt-8"
+            currentPage={currentPage}
+            totalPages={totalPages}
+            onPageChange={setPage}
+          />
         )}
       </section>
     </main>

@@ -6,10 +6,11 @@ import {
   useState,
   type FormEvent,
 } from "react";
+import { SaveButton } from "@/components/profile/library";
 import Link from "next/link";
 import {
-  ArrowRight, Bookmark, CalendarDays, Check, Clock3, Download,
-  Eye, FileText, Flame, Presentation, RotateCcw, Search,
+  ArrowRight, CalendarDays, Check, Clock3, Download,
+  Eye, FileText, Flame, RotateCcw, Search,
   SlidersHorizontal, Star, TrendingUp,
 } from "lucide-react";
 import {
@@ -38,7 +39,6 @@ export default function MaterialLibrary({
   const [searchQuery, setSearchQuery] = useState("");
   const [sortOrder, setSortOrder] = useState<SortOrder>("newest");
   const [selectedCollection, setSelectedCollection] = useState<string | null>(null);
-  const [savedIds, setSavedIds] = useState<string[]>([]);
   // Danh sách tài liệu lấy từ MongoDB
   const [materialRows, setMaterialRows] = useState<Material[]>([]);
 
@@ -173,18 +173,7 @@ export default function MaterialLibrary({
       : [...current, value]);
   }
 
-  function toggleSaved(id: string) {
-    setSavedIds((current) => current.includes(id)
-      ? current.filter((item) => item !== id)
-      : [...current, id]);
-  }
-
-  function iconFor(item: Material) {
-    return item.type === "powerpoint" ? Presentation : FileText;
-  }
-
   function iconColors(type: string) {
-    if (type === "powerpoint") return "bg-orange-50 text-orange-600";
     if (type === "pdf") return "bg-red-50 text-red-600";
     return "bg-blue-50 text-blue-600";
   }
@@ -218,10 +207,10 @@ export default function MaterialLibrary({
         </div>
 
         {/* Layout: bộ lọc / tài liệu / thông tin bên phải */}
-        <div className="mt-9 grid items-start gap-6 lg:grid-cols-[235px_minmax(0,1fr)] xl:grid-cols-[250px_minmax(0,1fr)_245px] 2xl:gap-7">
+        <div className="mt-9 grid items-start gap-6 lg:[--filter-height:calc(76dvh-3rem)] lg:grid-cols-[235px_minmax(0,1fr)] xl:grid-cols-[250px_minmax(0,1fr)_245px] 2xl:gap-7">
           <aside
             aria-label="Bộ lọc tài liệu"
-            className="flex flex-col rounded-3xl bg-gradient-to-b from-[#F8F6FF] to-white p-5 shadow-sm ring-1 ring-violet-50 lg:sticky lg:top-6 lg:h-[calc(86dvh-3rem)] lg:min-h-0 lg:self-start"
+            className="flex flex-col rounded-3xl bg-gradient-to-b from-[#F8F6FF] to-white p-5 shadow-sm ring-1 ring-violet-50 lg:sticky lg:top-6 lg:h-[var(--filter-height)] lg:min-h-0 lg:self-start"
           >
             {/* 1. Tiêu đề cố định, không cuộn theo danh sách */}
             <div className="flex shrink-0 items-center gap-3 pb-4">
@@ -244,7 +233,7 @@ export default function MaterialLibrary({
                     <label key={filter.id} className={`flex cursor-pointer items-center gap-2 rounded-xl px-2 py-2 text-sm transition ${checked ? "bg-violet-100 text-violet-700" : "text-slate-600 hover:bg-violet-50"}`}>
                       <input type="checkbox" checked={checked} onChange={() => toggleType(filter.id)} className="h-4 w-4 accent-violet-600" />
                       <span className={`flex h-7 w-7 items-center justify-center rounded-lg ${isAll ? "bg-violet-200 text-violet-700" : iconColors(filter.id)}`}>
-                        {isAll ? <FileText className="h-4 w-4" /> : filter.id === "powerpoint" ? <Presentation className="h-4 w-4" /> : <FileText className="h-4 w-4" />}
+                        <FileText className="h-4 w-4" />
                       </span>
                       <span className="min-w-0 flex-1 font-medium">{filter.label}</span>
                       <span className="rounded-lg bg-white/80 px-2 py-0.5 text-xs font-bold">{count}</span>
@@ -300,14 +289,13 @@ export default function MaterialLibrary({
                   );
                 })}
               </div>
-
-              <button type="button" onClick={resetFilters} className="mt-8 flex w-full items-center justify-center gap-2 rounded-2xl bg-violet-100 px-4 py-3 text-sm font-bold text-violet-700 transition hover:bg-violet-200">
-                <RotateCcw className="h-4 w-4" /> Xóa bộ lọc
-              </button>
             </div>
+            <button type="button" onClick={resetFilters} className="mt-8 flex w-full lg:mt-4 lg:shrink-0 items-center justify-center gap-2 rounded-2xl bg-violet-100 px-4 py-3 text-sm font-bold text-violet-700 transition hover:bg-violet-200">
+              <RotateCcw className="h-4 w-4" /> Xóa bộ lọc
+            </button>
           </aside>
 
-          <main className="min-w-0" aria-labelledby="featured-materials-title">
+          <main className="min-w-0 lg:flex lg:min-h-[var(--filter-height)] lg:flex-col lg:pb-5" aria-labelledby="featured-materials-title">
             <div className="flex flex-wrap items-center justify-between gap-4">
               <div className="flex items-start gap-3">
                 <Star className="mt-1 h-6 w-6 shrink-0 fill-violet-600 text-violet-600" strokeWidth={1} />
@@ -339,12 +327,12 @@ export default function MaterialLibrary({
                   <article
                     key={`material-skeleton-${index}`}
                     aria-hidden="true"
-                    className="flex min-w-0 flex-col rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"
+                    className="flex min-h-[248px] min-w-0 flex-col rounded-2xl border border-slate-200 bg-white p-3.5 shadow-sm"
                   >
-                    <div className="animate-pulse space-y-4 motion-reduce:animate-none">
+                    <div className="animate-pulse space-y-2 motion-reduce:animate-none">
                       {/* Icon định dạng và nhãn */}
                       <div className="flex items-start gap-3">
-                        <div className="h-14 w-14 shrink-0 rounded-2xl bg-violet-100" />
+                        <div className="h-12 w-12 shrink-0 rounded-2xl bg-violet-100" />
 
                         <div className="flex flex-1 flex-wrap gap-2 pt-2">
                           <div className="h-5 w-14 rounded-full bg-slate-200" />
@@ -369,7 +357,7 @@ export default function MaterialLibrary({
                     </div>
 
                     {/* Ngày cập nhật và nút xem tài liệu */}
-                    <div className="mt-auto animate-pulse space-y-4 pt-5 motion-reduce:animate-none">
+                    <div className="mt-auto animate-pulse space-y-2 pt-3 motion-reduce:animate-none">
                       <div className="h-3 w-2/3 rounded bg-slate-100" />
                       <div className="h-10 w-full rounded-xl bg-violet-200" />
                     </div>
@@ -377,41 +365,39 @@ export default function MaterialLibrary({
                 ))}
               {!loading && !loadError && paginatedMaterials.map((material) => {
                 const format = materialFormats[material.type];
-                const Icon = iconFor(material);
-                const saved = savedIds.includes(material.id);
+                const Icon = FileText;
+
 
                 return (
                   <article
                     key={material.id}
                     className="
-        flex min-h-[280px] min-w-0 flex-col
+        flex min-h-[248px] min-w-0 flex-col
         rounded-2xl border border-slate-200
-        bg-white p-4 shadow-sm
+        bg-white p-3.5 shadow-sm
         transition hover:-translate-y-0.5
         hover:border-violet-200 hover:shadow-md
       "
                   >
                     <div className="flex items-start gap-3">
-                      <div className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl ${iconColors(material.type)}`}><Icon className="h-8 w-8" strokeWidth={2} /></div>
+                      <div className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl ${iconColors(material.type)}`}><Icon className="h-7 w-7" strokeWidth={2} /></div>
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-1.5">
                           <span className={`rounded-full px-2.5 py-1 text-[11px] font-bold ${format.badgeClass}`}>{format.label}</span>
                           <span className="max-w-full truncate rounded-full bg-violet-100 px-2.5 py-1 text-[11px] font-semibold text-violet-700">{material.collection}</span>
                         </div>
                       </div>
-                      <button type="button" onClick={() => toggleSaved(material.id)} aria-label={saved ? `Bỏ lưu ${material.title}` : `Lưu ${material.title}`} aria-pressed={saved} className="shrink-0 text-slate-400 hover:text-violet-600">
-                        <Bookmark className={`h-5 w-5 ${saved ? "fill-violet-500 text-violet-500" : ""}`} />
-                      </button>
+                      <SaveButton compact item={{ kind: "material", id: material.id, title: material.title }} />
                     </div>
-                    <h3 className="mt-3 line-clamp-2 min-h-12 text-sm font-bold leading-6 text-slate-900">{material.title}</h3>
+                    <h3 className="mt-2 line-clamp-2 min-h-10 text-sm font-bold leading-5 text-slate-900">{material.title}</h3>
                     <p className="mt-1 line-clamp-2 min-h-10 text-xs leading-5 text-slate-500">{material.description}</p>
-                    <div className="mt-auto flex items-center justify-between gap-2 pt-5 text-[11px] text-slate-500">
+                    <div className="mt-auto flex items-center justify-between gap-2 pt-3 text-[11px] text-slate-500">
                       <span className="flex min-w-0 items-center gap-1.5"><CalendarDays className="h-4 w-4 shrink-0" />Cập nhật: <time dateTime={material.updatedAt}>{formatMaterialDate(material.updatedAt)}</time></span>
                     </div>
                     <Link
                       href={`/materials/${material.id}`}
                       aria-label={`Xem tài liệu: ${material.title}`}
-                      className="mt-3 flex min-h-10 w-full items-center justify-center gap-2 rounded-xl bg-[#9255FF] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#7B42E5]"
+                      className="mt-2 flex min-h-10 w-full items-center justify-center gap-2 rounded-xl bg-[#9255FF] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#7B42E5]"
                     >
                       <Eye className="h-4 w-4" />
                       Xem tài liệu
@@ -449,10 +435,11 @@ export default function MaterialLibrary({
             </div>
 
 
-            {/* Phân trang nằm ngay dưới danh sách */}
+            {/* Căn phân trang với nút xóa bộ lọc khi danh sách ngắn */}
             {!loading && !loadError && (
-              <div className="mt-8 flex shrink-0 justify-center">
+              <div className="mt-8 flex shrink-0 justify-center lg:mt-auto lg:pt-8">
                 <Pagination
+                  className="lg:min-h-11"
                   currentPage={currentPage}
                   totalPages={totalPages}
                   onPageChange={setCurrentPage}
@@ -487,7 +474,7 @@ export default function MaterialLibrary({
               <h2 className="flex items-center gap-2 text-sm font-extrabold"><span className="rounded-lg bg-violet-100 p-2 text-violet-600"><Clock3 className="h-4 w-4" /></span>Tài liệu mới nhất</h2>
               <div className="mt-4 space-y-3">
                 {newestMaterials.map((material) => {
-                  const Icon = iconFor(material);
+                  const Icon = FileText;
                   return <Link key={material.id} href={`/materials/${material.id}`} className="flex items-center gap-3 rounded-lg hover:bg-violet-50">
                     <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${iconColors(material.type)}`}><Icon className="h-5 w-5" /></span>
                     <span className="min-w-0 flex-1"><span className="block truncate text-xs font-semibold text-slate-800">{material.title}</span><span className="mt-1 block text-[11px] text-slate-400">{formatMaterialDate(material.updatedAt)}</span></span>

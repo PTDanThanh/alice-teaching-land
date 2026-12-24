@@ -11,7 +11,7 @@ export interface DocumentItemRecord {
     id: string;
     title: string;
     description?: string;
-    type: "word" | "powerpoint" | "pdf";
+    type: "word" | "pdf";
     language: "en" | "fr";
     fileSize: string;
     createdAt: string;
@@ -155,7 +155,7 @@ const documentItemSchema = new Schema<DocumentItemRecord>(
         id: { type: String, required: true, trim: true },
         title: { type: String, required: true, trim: true, maxlength: 255 },
         description: { type: String, trim: true, maxlength: 500 },
-        type: { type: String, enum: ["word", "powerpoint", "pdf"], required: true },
+        type: { type: String, enum: ["word", "pdf"], required: true },
         language: { type: String, enum: ["en", "fr"], required: true },
         fileSize: { type: String, required: true, trim: true },
         createdAt: { type: String, required: true },

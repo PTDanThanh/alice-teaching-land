@@ -85,6 +85,13 @@ const FlashcardSetSchema = new Schema(
       default: "draft",
     },
 
+    //chỉ đếm thao tác chọn bộ thẻ, không tính hover
+    clickCount: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+     
     sortOrder: {
       type: Number,
       default: 0,
