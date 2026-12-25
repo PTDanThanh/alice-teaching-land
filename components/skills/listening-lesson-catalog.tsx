@@ -110,8 +110,8 @@ export default function ListeningLessonCatalog({
                                 setPage(1);
                             }}
                             className={`rounded-full border px-4 py-2 text-sm font-semibold transition focus-visible:outline-2 focus-visible:outline-violet-500 ${language === value
-                                    ? "border-violet-600 bg-violet-700 text-white"
-                                    : "border-slate-200 bg-white text-slate-600 hover:border-violet-300"
+                                ? "border-violet-600 bg-violet-700 text-white"
+                                : "border-slate-200 bg-white text-slate-600 hover:border-violet-300"
                                 }`}
                         >
                             {label}
@@ -156,10 +156,6 @@ export default function ListeningLessonCatalog({
                                     <p className="mt-2 text-xs text-slate-500">
                                         {lesson.segments.length} câu luyện tập
                                     </p>
-
-                                    <span className="mt-2 self-start rounded-lg bg-violet-50 px-3 py-1.5 text-xs font-semibold text-violet-700 group-hover:bg-violet-100">
-                                        Bắt đầu luyện tập
-                                    </span>
                                 </div>
                             </button>
                         </li>
