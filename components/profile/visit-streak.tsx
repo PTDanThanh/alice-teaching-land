@@ -18,6 +18,7 @@ import {
 
 
 import apiClient from "@/lib/http";
+import { useClickOutside } from "@/hooks/use-click-outside";
 
 import {
     shiftDay,
@@ -532,48 +533,11 @@ export function StreakBadge() {
     const menu =
         useRef<HTMLDetailsElement>(null);
 
-    // ==================================================
-    // ĐÓNG DROPDOWN KHI CLICK RA NGOÀI
-    // ==================================================
-
-    useEffect(() => {
-
-        function close(event: Event) {
-
-            const el = menu.current;
-
-            if (
-                el?.open &&
-                !el.contains(event.target as Node)
-            ) {
-                el.open = false;
-            }
+    useClickOutside(menu, () => {
+        if (menu.current?.open) {
+            menu.current.open = false;
         }
-
-        document.addEventListener(
-            "pointerdown",
-            close
-        );
-
-        document.addEventListener(
-            "focusin",
-            close
-        );
-
-        return () => {
-
-            document.removeEventListener(
-                "pointerdown",
-                close
-            );
-
-            document.removeEventListener(
-                "focusin",
-                close
-            );
-        };
-
-    }, []);
+    });
 
     // Chưa đăng nhập hoặc chưa tải dữ liệu
     if (!streak) return null;
