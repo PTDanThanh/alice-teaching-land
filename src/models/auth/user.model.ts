@@ -5,6 +5,7 @@ export type UserRole = "admin" | "client";
 export interface UserDocument extends Document {
   email: string;
   passwordHash?: string | null;
+  passwordVersion: number;
   fullName: string;
   googleId?: string | null;
   avatar?: string | null;
@@ -37,6 +38,12 @@ const UserSchema = new Schema<UserDocument>(
       type: String,
       default: null,
       select: false,
+    },
+    // Tăng sau mỗi lần đổi mật khẩu để vô hiệu hóa session cũ.
+    passwordVersion: {
+      type: Number,
+      default: 0,
+      min: 0,
     },
     fullName: {
       type: String,

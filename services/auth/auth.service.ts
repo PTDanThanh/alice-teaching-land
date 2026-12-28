@@ -1,7 +1,10 @@
+import type { ChangePasswordInput } from "@/schema/auth.schema";
 import "server-only";
 
 import bcrypt from "bcryptjs";
 import mongoose from "mongoose";
+
+
 
 import connectToDatabase from "@/lib/mongodb";
 import { AuthError } from "@/lib/auth/http";
@@ -16,15 +19,15 @@ import User, { type UserDocument as UserRecord } from "@/src/models/auth/user.mo
 import Session from "@/src/models/auth/session.model";
 
 //[THÊM]đọc các cấu hình 
-function readPositiveIntegerEnv(name: string, fallback: number): number{
+function readPositiveIntegerEnv(name: string, fallback: number): number {
   const raw = process.env[name];
 
   if (raw === undefined) return fallback;
 
   const value = Number(raw);
 
-  if(!Number.isSafeInteger(value) || value <= 0) {
-    throw new Error (`${name} phải là số nguyên dương.`);
+  if (!Number.isSafeInteger(value) || value <= 0) {
+    throw new Error(`${name} phải là số nguyên dương.`);
   }
   return value;
 }
@@ -102,8 +105,8 @@ export async function newSession(
   const refreshToken = createRefreshToken(String(sessionId));
 
   const ttlDays = rememberMe
-  ? REFRESH_TOKEN_REMEMBER_TTL_DAYS
-  : REFRESH_TOKEN_TTL_DAYS;
+    ? REFRESH_TOKEN_REMEMBER_TTL_DAYS
+    : REFRESH_TOKEN_TTL_DAYS;
 
   const expiresAt = new Date(
     Date.now() + ttlDays * 24 * 60 * 60 * 1000,
@@ -117,6 +120,7 @@ export async function newSession(
   await Session.create({
     _id: sessionId,
     userId: user._id,
+    passwordVersion: user.passwordVersion ?? 0,
     tokenHash: hashToken(refreshToken),
     expiresAt,
   });
@@ -283,6 +287,29 @@ export async function refresh(refreshToken: string | undefined) {
     throw new AuthError("Tài khoản không khả dụng.");
   }
 
+  // Kiểm tra phiên bản mật khẩu trước khi cấp token mới.
+  if (
+    (session.passwordVersion ?? 0) !==
+    (user.passwordVersion ?? 0)
+  ) {
+    await Session.updateOne(
+      {
+        _id: sessionId,
+        revokedAt: null,
+      },
+      {
+        $set: {
+          revokedAt: new Date(),
+        },
+      },
+    );
+
+    throw new AuthError(
+      "Mật khẩu đã được cập nhật thay đổi. Vui lòng đăng nhập lại.",
+      401,
+    );
+  }
+
   return {
     user: publicUser(user),
     accessToken: await signAccessToken(String(user._id), sessionId),
@@ -291,7 +318,9 @@ export async function refresh(refreshToken: string | undefined) {
   };
 }
 
-export async function currentUser(accessToken: string | undefined) {
+export async function currentUser(
+  accessToken: string | undefined,
+) {
   if (!accessToken) {
     throw new AuthError("Bạn chưa đăng nhập.");
   }
@@ -299,29 +328,52 @@ export async function currentUser(accessToken: string | undefined) {
   const payload = await verifyAccessToken(accessToken);
 
   if (!payload) {
-    throw new AuthError("Access token đã hết hạn hoặc không hợp lệ.");
+    throw new AuthError(
+      "Access token đã hết hạn hoặc không hợp lệ.",
+    );
   }
 
   await connectToDatabase();
 
-  const session = await Session.exists({
+  // 01. Kiểm tra phiên đăng nhập
+  const session = await Session.findOne({
     _id: payload.sessionId,
     userId: payload.userId,
     revokedAt: null,
     expiresAt: { $gt: new Date() },
-  });
+  })
+    .select("passwordVersion")
+    .lean();
 
   if (!session) {
-    throw new AuthError("Phiên đăng nhập đã bị thu hồi.");
+    throw new AuthError(
+      "Phiên đăng nhập đã bị thu hồi.",
+      401,
+    );
   }
 
+  // 02. Kiểm tra tài khoản
   const user = await User.findOne({
     _id: payload.userId,
     isActive: true,
   });
 
   if (!user) {
-    throw new AuthError("Tài khoản không khả dụng.");
+    throw new AuthError(
+      "Tài khoản không khả dụng.",
+      401,
+    );
+  }
+
+  // 03. Kiểm tra phiên bản mật khẩu
+  if (
+    (session.passwordVersion ?? 0) !==
+    (user.passwordVersion ?? 0)
+  ) {
+    throw new AuthError(
+      "Mật khẩu đã được thay đổi. Vui lòng đăng nhập lại.",
+      401,
+    );
   }
 
   return publicUser(user);
@@ -362,4 +414,88 @@ export async function recordSuccessfulLogin(userId: string) {
       $set: { lastLoginAt: new Date() },
     },
   );
+}
+// ======================================================
+// CHANGE PASSWORD
+// ======================================================
+
+export async function changePassword(
+  userId: string,
+  input: ChangePasswordInput,
+) {
+  await connectToDatabase();
+
+  // 01. Giới hạn số lần đổi mật khẩu.
+  await limit (`change-password:${userId}`, 5);
+
+  // 02. Tìm tài khoản.
+  const user = await User.findOne({
+    _id: userId,
+    isActive: true,
+  }). select ("+passwordHash");
+
+  if (!user) {
+    throw new AuthError(
+      "Tài khoản không khả dụng.",
+      401,
+    );
+  }
+
+  // 03. Kiểm tra tài khoản có mật khẩu nội bộ.
+  if (!user.passwordHash) {
+    throw new AuthError(
+      "Tài khoản này chưa thiết lập mật khẩu",
+      403,
+    );
+  }
+
+  // 04. Xác minh mật khẩu hiện tại.
+  const matches = await bcrypt.compare(
+    input.oldPassword,
+    user.passwordHash,
+  );
+
+  if (!matches) {
+    throw new AuthError(
+      "Mật khẩu hiện tại không chính xác.",
+      400,
+    );
+  }
+
+  //05. Băm mật khẩu mới
+  const newPasswordHash = await bcrypt.hash(
+    input.newPassword,
+    12,
+  );
+
+  // 06. Cập nhật mật khẩu và phiên bản
+    const result = await User.updateOne(
+        {
+            _id: user._id,
+            isActive: true,
+            passwordHash: user.passwordHash,
+        },
+        {
+            $set: {
+                passwordHash: newPasswordHash,
+            },
+            $inc: {
+                passwordVersion: 1,
+            },
+        },
+    );
+
+    // 07. Kiểm tra cập nhật đồng thời
+    if (result.modifiedCount !== 1) {
+        throw new AuthError(
+            "Thông tin tài khoản đã thay đổi. Vui lòng thử lại.",
+            409,
+        );
+    }
+
+    return {
+        message:
+            "Đổi mật khẩu thành công. Vui lòng đăng nhập lại.",
+        requireLogin: true,
+    };
 }
