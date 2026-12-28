@@ -1,8 +1,7 @@
 "use client";
 
-import styles from "./profile.module.css";
-
 import Link from "next/link";
+import ChangePasswordDialog from "@/components/profile/change-password-dialog";
 
 import {
   useState,
@@ -80,6 +79,112 @@ const primary = `
   text-white hover:bg-indigo-700
 `;
 
+const profilePageClass = `
+  mx-auto mt-[clamp(20px,2.3vw,36px)] mb-10
+  w-[min(95%,1248px)] text-[#070e30]
+  text-[clamp(14px,calc(12px_+_0.2vw),15px)] leading-[1.45]
+  [&_button:not(:disabled)]:cursor-pointer [&_summary]:cursor-pointer
+  [&_h1]:[overflow-wrap:anywhere] [&_h3]:[overflow-wrap:anywhere]
+  [&_p]:[overflow-wrap:anywhere]
+  max-[1023px]:w-[93%]
+`;
+
+const bannerClass = `
+  grid grid-cols-[29.5%_37%_minmax(0,1fr)]
+  rounded-[1.35em] px-[2%] py-[clamp(20px,2.25vw,32px)]
+  bg-[linear-gradient(105deg,#f0e4ff,#fcf4fa_48%,#fffcef)]
+  max-[1023px]:grid-cols-[minmax(0,1fr)] max-[1023px]:gap-5
+  max-[1023px]:p-[1.3em] max-[680px]:px-[.65em] max-[680px]:py-[1em]
+  [&>section:last-child]:max-[1023px]:text-center
+`;
+
+const identityClass = `
+  flex min-h-[clamp(165px,13vw,190px)] items-center gap-[1em]
+  pr-[.7em] [&>span]:grid [&>span]:aspect-square [&>span]:w-[clamp(70px,7vw,96px)]
+  [&>span]:shrink-0 [&>span]:place-items-center [&>span]:rounded-full
+  [&>span]:border-[3px] [&>span]:border-white [&>span]:bg-[#3712ff]
+  [&>span]:text-[1.85em] [&>span]:font-extrabold [&>span]:text-white
+  [&_div]:min-w-0 [&_strong]:text-[.94em] [&_strong]:font-bold
+  [&_strong]:uppercase [&_strong]:tracking-[.035em] [&_strong]:text-[#4700e5]
+  [&_h1]:my-[.15em] [&_h1]:text-[1.5em] [&_h1]:font-extrabold [&_h1]:tracking-[-.035em]
+  [&_p]:text-[#5d6988]
+  max-[1023px]:min-h-0 max-[1023px]:justify-center
+  max-[680px]:gap-[.75em] max-[680px]:text-[.9em]
+  max-[680px]:[&>span]:w-[60px] max-[680px]:[&_h1]:text-[1.3em]
+  min-[1024px]:max-[1199px]:gap-[.75em]
+  min-[1024px]:max-[1199px]:[&_h1]:text-[1.42em]
+`;
+
+const titleClass = `
+  flex items-center gap-[.55em] text-[1.4em] font-extrabold
+  tracking-[-.035em] [&_svg]:size-[1.25em] [&_svg]:shrink-0
+  [&_svg]:text-[#5800e6] [&_svg]:[stroke-width:1.65]
+  max-[680px]:text-[1.3em]
+`;
+
+const toolsClass = `
+  mt-[.4em] flex items-center gap-[.85em] border-b border-[#d4d8ef]
+  text-[#5d6988] [&_button]:border-b-4 [&_button]:border-transparent
+  [&_button]:px-[.7em] [&_button]:py-[.8em]
+  [&_button]:font-bold [&_button_span]:ml-[.3em] [&_button_span]:rounded-[2em]
+  [&_button_span]:bg-[#ededfa] [&_button_span]:px-[.55em] [&_button_span]:py-[.15em]
+  [&_button[aria-pressed=true]]:border-b-4 [&_button[aria-pressed=true]]:border-[#8200ff]
+  [&_button[aria-pressed=true]]:text-[#5800e6]
+  [&_button[aria-pressed=true]_span]:bg-[#ebdbff]
+  [&_label]:ml-auto [&_label]:flex [&_label]:w-[36%] [&_label]:items-center
+  [&_label]:gap-[.7em] [&_label]:rounded-[.6em] [&_label]:border [&_label]:border-[#b7bfde]
+  [&_label]:px-[.8em] [&_label]:py-[.45em] [&_label]:text-[.9em]
+  [&_label:focus-within]:outline-2 [&_label:focus-within]:outline-[#5800e6]
+  [&_input]:w-full [&_input]:min-w-0 [&_input]:outline-none
+  max-[680px]:flex-wrap max-[680px]:gap-[.35em] max-[680px]:pb-[.65em]
+  max-[680px]:[&_label]:w-full
+`;
+
+const rowClass = `
+  flex items-center gap-[1em] px-[.2em] py-[1em] pl-[.75em]
+  [&+li]:border-t [&+li]:border-[#d4d8ef]
+  [&>a]:flex [&>a]:min-w-0 [&>a]:flex-1 [&>a]:items-center [&>a]:gap-[1.1em]
+  [&_h3]:text-[1.18em] [&_h3]:font-[750]
+  [&_p]:text-[#5d6988]
+  [&_summary]:min-h-10 [&_summary]:min-w-10 [&_summary]:list-none
+  [&_summary]:p-[.45em] [&_summary]:text-[#5d6988]
+  [&_summary:hover]:text-[#5800e6] [&_summary::-webkit-details-marker]:hidden
+  [&_details_button]:absolute [&_details_button]:right-0 [&_details_button]:z-[1]
+  [&_details_button]:w-max [&_details_button]:rounded-[.6em] [&_details_button]:bg-white
+  [&_details_button]:p-[.75em] [&_details_button]:text-[.85em] [&_details_button]:text-[#b42336]
+  [&_details_button]:shadow-[0_4px_20px_#17164b22]
+  max-[680px]:gap-[.2em] max-[680px]:px-0
+  max-[680px]:[&>a]:grid max-[680px]:[&>a]:grid-cols-[auto_minmax(0,1fr)]
+  max-[680px]:[&>a]:gap-[.55em] max-[680px]:[&>a]:text-[.88em]
+  min-[1024px]:max-[1199px]:gap-[.75em]
+  max-[380px]:[&_details_button]:max-w-[75vw]
+  max-[380px]:[&_details_button]:whitespace-normal
+`;
+
+const accountClass = `
+    min-w-0 rounded-[1.1em]
+    bg-[linear-gradient(130deg,#f5f2ff,#efedff)]
+    p-4
+
+    [&>div]:mt-4
+    [&>div]:flex
+    [&>div]:flex-wrap
+    [&>div]:items-center
+    [&>div]:gap-2.5
+
+    [&>div>svg]:size-[18px]
+    [&>div>svg]:shrink-0
+    [&>div>svg]:text-[#5800e6]
+    [&>div>svg]:[stroke-width:1.65]
+
+    [&>div>p]:text-[12px]
+    [&>div>p]:text-[#5d6988]
+
+    [&>div>p>b]:block
+    [&>div>p>b]:text-[14px]
+    [&>div>p>b]:font-semibold
+    [&>div>p>b]:text-[#070e30]
+`;
 // ======================================================
 // 03. ĐỊNH DẠNG NGÀY
 // ======================================================
@@ -284,9 +389,9 @@ export default function ProfilePage() {
   );
 
   return (
-    <div className={styles.page}>
-      <header className={styles.banner}>
-        <div className={styles.identity}>
+    <div className={profilePageClass}>
+      <header className={bannerClass}>
+        <div className={identityClass}>
           <span aria-hidden="true">{initials}</span>
           <div>
             <strong>Trang cá nhân</strong>
@@ -297,10 +402,41 @@ export default function ProfilePage() {
         <StreakStats />
       </header>
 
-      <div className={styles.columns}>
-        <section className="min-w-0" aria-label="Thư viện cá nhân">
-          <h2 className={styles.title}><BookOpen /> Thư viện của tôi</h2>
-          <div className={styles.tools}>
+      <div className="
+    mt-[1.55em]
+    grid grid-cols-[minmax(280px,28%)_minmax(0,1fr)]
+    items-start gap-[2.6%]
+    max-[1023px]:grid-cols-[minmax(0,1fr)]
+    max-[1023px]:gap-5
+">
+        <aside className={accountClass}>
+          <h2 className="
+    flex items-center gap-2
+    text-[16px] font-bold
+    text-[#070e30]
+    [&_svg]:size-[18px]
+    [&_svg]:text-[#5800e6]
+    [&_svg]:[stroke-width:1.65]
+">
+            <UserRound />
+            Thông tin tài khoản
+          </h2>
+          <div><BriefcaseBusiness /><p>Vai trò<b>{user.role === "admin" ? "Quản trị viên" : "Học viên"}</b></p></div>
+          <div><CalendarDays /><p>Đăng nhập gần nhất<b>{user.lastLoginAt ? formatDate(user.lastLoginAt) : "Chưa ghi nhận"}</b></p></div>
+          <div>
+            <LockKeyhole />
+
+            <p>
+              Mật khẩu
+              <b>••••••••</b>
+            </p>
+
+            <ChangePasswordDialog />
+          </div>
+        </aside>
+        <section className="min-w-0 px-[.2em] pt-[.55em]" aria-label="Thư viện cá nhân">
+          <h2 className={titleClass}><BookOpen /> Thư viện của tôi</h2>
+          <div className={toolsClass}>
             {tabs.map(({ id, label }) => (
               <button key={id} aria-pressed={id === list} onClick={() => { setList(id); setQuery(""); }}>
                 {label} <span>{entries.filter(entry => entry.list === id).length}</span>
@@ -320,19 +456,19 @@ export default function ProfilePage() {
                 ? Math.min(100, Math.round(100 * (progress.position + 1) / progress.total))
                 : null;
               return (
-                <li key={key} className={styles.row}>
-                  <Link href={libraryHref(progress ?? entry)}>
-                    <span className={styles.icon} data-kind={entry.kind}><Icon /></span>
+                <li key={key} className={rowClass}>
+                  <Link href={libraryHref(progress ?? entry)} className="group">
+                    <span className={`grid aspect-square w-[3.5em] shrink-0 place-items-center rounded-[.85em] bg-[#f1e7ff] text-[#7900ff] [&_svg]:h-[62%] [&_svg]:w-[62%] [&_svg]:[stroke-width:1.7] data-[kind=listening]:bg-[#deecff] data-[kind=listening]:text-[#007aff] max-[680px]:w-[2.75em]`} data-kind={entry.kind}><Icon /></span>
                     <div className="min-w-0">
                       <h3>{entry.title}</h3>
                       <p>{labels[entry.kind]} · {detail(entry)}{!saved && " · " + formatDate(entry.updatedAt)}</p>
                       {percent !== null && (
-                        <div className={styles.progress}>
-                          <progress aria-label={entry.title} value={percent} max="100" />{percent}%
+                        <div className="mt-[.25em] flex items-center gap-[1em] font-bold text-[#5d6988]">
+                          <progress className="h-[.65em] w-[min(19vw,250px)] overflow-hidden rounded-[1em] border-0 bg-[#ecebfa] accent-[#9500ff] [&::-webkit-progress-bar]:bg-[#ecebfa] [&::-webkit-progress-value]:rounded-[1em] [&::-webkit-progress-value]:bg-[#9500ff] max-[680px]:w-[60%]" aria-label={entry.title} value={percent} max="100" />{percent}%
                         </div>
                       )}
                     </div>
-                    <span className={styles.resume}>{progress ? "Học tiếp" : "Mở"} <ArrowRight /></span>
+                    <span className="ml-auto flex items-center gap-[.3em] whitespace-nowrap rounded-[.65em] bg-[#f0e9ff] px-[1em] py-[.5em] font-bold text-[#5800e6] [&_svg]:size-4 group-hover:bg-[#e4d7ff] max-[680px]:col-start-2 max-[680px]:ml-0 max-[680px]:mr-auto max-[680px]:px-[.6em] max-[680px]:py-[.25em]">{progress ? "Học tiếp" : "Mở"} <ArrowRight /></span>
                   </Link>
                   <details className="relative" onBlur={event => {
                     if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false;
@@ -435,14 +571,7 @@ export default function ProfilePage() {
           )}
 
         </section>
-        <aside className={styles.account}>
-          <h2 className={styles.title}><UserRound /> Thông tin tài khoản</h2>
-          <div><BriefcaseBusiness /><p>Vai trò<b>{user.role === "admin" ? "Quản trị viên" : "Học viên"}</b></p></div>
-          <div><CalendarDays /><p>Đăng nhập gần nhất<b>{user.lastLoginAt ? formatDate(user.lastLoginAt) : "Chưa ghi nhận"}</b></p></div>
-          <div><LockKeyhole /><p>Mật khẩu<b>••••••••</b></p>
-            <button disabled title="Chưa hỗ trợ đổi mật khẩu" aria-label="Đổi mật khẩu (chưa hỗ trợ)">Đổi mật khẩu</button>
-          </div>
-        </aside>
+
       </div>
 
     </div>
