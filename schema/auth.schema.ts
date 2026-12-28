@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+
 const withinBcryptLimit = (value: string) =>
   new TextEncoder().encode(value).length <= 72;
 

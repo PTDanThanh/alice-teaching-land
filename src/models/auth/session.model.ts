@@ -5,6 +5,8 @@ import mongoose, { type Model, type Types } from "mongoose";
 export interface SessionRecord {
   _id: Types.ObjectId;
   userId: Types.ObjectId;
+  // Bản mật khẩu dùng để vô hiệu hóa session cũ sau khi đổi mật khẩu.
+  passwordVersion: number;
   tokenHash: string;
   usedTokenHashes: string[];
   expiresAt: Date;
@@ -20,6 +22,11 @@ const sessionSchema = new mongoose.Schema<SessionRecord>(
       ref: "User",
       required: true,
       index: true,
+    },
+    passwordVersion: {
+      type: Number,
+      default: 0,
+      min: 0,
     },
     tokenHash: {
       type: String,

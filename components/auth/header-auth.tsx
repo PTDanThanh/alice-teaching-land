@@ -11,6 +11,7 @@ import apiClient, {
 
 import type { SessionUser as AuthUser } from "@/lib/auth/session";
 import { useAccountPublisher } from "@/components/profile/library";
+import { useClickOutside } from "@/hooks/use-click-outside";
 
 // Làm mới access token trước khi hết hạn 60 giây.
 const REFRESH_BEFORE_MS = 60_000;
@@ -26,6 +27,11 @@ export default function HeaderAuth() {
     const [error, setError] = useState("");
     const menuRef = useRef<HTMLDetailsElement>(null);
 
+    useClickOutside(menuRef, () => {
+        if (menuRef.current?.open) {
+            menuRef.current.open = false;
+        }
+    });
 
     useEffect(() => {
         const controller = new AbortController();
